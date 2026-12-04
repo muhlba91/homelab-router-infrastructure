@@ -110,7 +110,7 @@ lib.runTests {
     };
   };
   # A pinned host key: sshd offers only the secret's key and does not generate one; without
-  # a pin, its own keys.
+  # a pin, the host has its own keys (rsa, ed25519, mldsa44-ed25519).
   testHostKey = {
     expr = lib.mapAttrs (_: s: {
       keys = map (k: "${k.type} ${k.path}") s.config.services.openssh.hostKeys;
@@ -127,6 +127,7 @@ lib.runTests {
         keys = [
           "rsa /etc/ssh/ssh_host_rsa_key"
           "ed25519 /etc/ssh/ssh_host_ed25519_key"
+          "mldsa44-ed25519 /etc/ssh/ssh_host_mldsa44_ed25519_key"
         ];
         secret = false;
         keygen = true;
@@ -173,7 +174,7 @@ lib.runTests {
       {
         secret = c.router.secrets ? crowdsec-enroll-key;
         unit = c.systemd.services ? crowdsec-console-enroll;
-        consolePath = c.services.crowdsec.settings.general.api.server.console_path;
+        consolePath = c.services.crowdsec.settings.config.api.server.console_path;
         off = spoke.config.systemd.services ? crowdsec-console-enroll;
       };
     expected = {

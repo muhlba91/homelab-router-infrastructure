@@ -62,6 +62,9 @@
         "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt"
       }
     ],
+    "http": {
+      "address": "0.0.0.0:3000"
+    },
     "querylog": {
       "interval": "7d"
     },
@@ -292,6 +295,7 @@
       "hmac-sha2-256-etm@openssh.com",
       "umac-128-etm@openssh.com"
     ],
+    "ModuliFile": "/nix/store/openssh/etc/ssh/moduli",
     "PasswordAuthentication": false,
     "PermitRootLogin": "no",
     "PrintMotd": false,
@@ -341,6 +345,7 @@
     "crowdsec-dirs.service",
     "crowdsec-firewall-bouncer-register.service",
     "crowdsec-firewall-bouncer.service",
+    "crowdsec-setup.service",
     "crowdsec.service",
     "dbus-broker.service",
     "dbus.service",
@@ -408,6 +413,8 @@
     "system-ups.slice",
     "system.slice",
     "systemd-backlight@.service",
+    "systemd-bless-boot.service",
+    "systemd-boot-random-seed.service",
     "systemd-fsck@.service",
     "systemd-hostnamed.service",
     "systemd-importd.service",
@@ -427,6 +434,8 @@
     "systemd-networkd.socket",
     "systemd-nspawn@.service",
     "systemd-oomd.service",
+    "systemd-pcrextend.socket",
+    "systemd-pcrlogin@.service",
     "systemd-pstore.service",
     "systemd-random-seed.service",
     "systemd-remount-fs.service",
@@ -492,6 +501,7 @@
     "nutmon",
     "radvd",
     "root",
+    "rpc",
     "sshd",
     "systemd-coredump",
     "systemd-network",
