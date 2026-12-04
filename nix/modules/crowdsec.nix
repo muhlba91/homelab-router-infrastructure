@@ -12,7 +12,6 @@ let
   cs = cfg.security.crowdsec;
   state = "/var/lib/crowdsec/state";
   inherit (config.services.crowdsec) user group;
-  enrolled = "${state}/console-enrolled";
   # Never banned by a detection: our networks (a manual decision still applies).
   ownNets =
     cfg.trusted.v4
@@ -141,41 +140,11 @@ lib.mkMerge [
   })
 
   (lib.mkIf (cs.enable && cs.console.enable) {
-    router.secrets.crowdsec-enroll-key = {
-      owner = user;
-      inherit group;
-    };
+    router.secrets.crowdsec-enroll-key = { };
 
-    # Once: the marker keeps it from asking the console again on every boot. All sharing
-    # options stay off (`--disable all`); the router then waits for acceptance in the console.
-    systemd.services.crowdsec-console-enroll = {
-      description = "Enroll CrowdSec in the console";
-      after = [
-        "crowdsec.service"
-        "network-online.target"
-      ];
-      wants = [
-        "crowdsec.service"
-        "network-online.target"
-      ];
-      wantedBy = [ "multi-user.target" ];
-      unitConfig = {
-        ConditionPathExists = "!${enrolled}";
-        StartLimitIntervalSec = 0;
-      };
-      serviceConfig = {
-        Type = "oneshot";
-        User = user;
-        Group = group;
-        Restart = "on-failure";
-        RestartSec = "5min";
-      };
-      script = ''
-        ${lib.getExe' config.services.crowdsec.package "cscli"} -c /etc/crowdsec/config.yaml \
-          console enroll --disable all --name ${config.networking.hostName} \
-          "$(cat ${config.router.secrets.crowdsec-enroll-key.path})"
-        touch ${enrolled}
-      '';
-    };
+    # Enrolled by the module's crowdsec-setup unit (the key is a systemd credential). The CLI's
+    # sharing choices land in console.yaml, which the module's tmpfiles rule rewrites from
+    # `settings.console.configuration` (all share_* false) on every activation.
+    services.crowdsec.settings.console.enrollKeyFile = config.router.secrets.crowdsec-enroll-key.path;
   })
 ]

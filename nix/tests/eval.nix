@@ -163,8 +163,7 @@ lib.runTests {
       reply = true;
     };
   };
-  # CrowdSec console: the enroll key is a secret, enrollment a once-only unit, the console
-  # config writable outside the store.
+  # CrowdSec console: the enroll key is a secret that the module's setup unit loads.
   testCrowdsecConsole = {
     expr =
       let
@@ -173,15 +172,13 @@ lib.runTests {
       in
       {
         secret = c.router.secrets ? crowdsec-enroll-key;
-        unit = c.systemd.services ? crowdsec-console-enroll;
-        consolePath = c.services.crowdsec.settings.config.api.server.console_path;
-        off = spoke.config.systemd.services ? crowdsec-console-enroll;
+        keyFile = c.services.crowdsec.settings.console.enrollKeyFile;
+        off = spoke.config.services.crowdsec.settings.console.enrollKeyFile;
       };
     expected = {
       secret = true;
-      unit = true;
-      consolePath = "/var/lib/crowdsec/state/console.yaml";
-      off = false;
+      keyFile = "/var/lib/secrets/crowdsec-enroll-key";
+      off = null;
     };
   };
   # The Vector sink names its scheme (the default of a scheme-less address changes upstream).

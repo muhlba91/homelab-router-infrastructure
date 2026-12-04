@@ -95,8 +95,8 @@ bucketId: the ID of the Scaleway bucket
 ### CrowdSec Console
 
 Optional. `enrollKey` is the enroll key of the CrowdSec console account (one for all sites). Sites with
-`security.crowdsec.console.enabled` enroll once under their hostname (accept them in the console afterwards); without
-the key their enrollment is turned off with a warning.
+`security.crowdsec.console.enabled` enroll under their hostname through the module's setup unit (accept them in the
+console afterwards); without the key their enrollment is turned off with a warning.
 
 ```yaml
 crowdsec:
