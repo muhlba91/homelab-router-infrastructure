@@ -4,11 +4,11 @@
 { lib, fixtures }:
 let
   dump = import ./dump.nix;
-  # "/nix/store/<hash>-name-1.2" -> "/nix/store/name": neither a rebuilt nor an updated package changes the dump.
+  # "/nix/store/<hash>-name-1.2" (or "-name-10.6p2") -> "/nix/store/name": neither a rebuilt nor an updated package changes the dump.
   unversioned =
     name:
     let
-      m = builtins.match "(.*[^-0-9.])-[0-9][0-9.]*" name;
+      m = builtins.match "(.*[^-0-9.])-[0-9][0-9.]*(p[0-9]+)?" name;
     in
     if m == null then name else builtins.head m;
   stripStorePaths =

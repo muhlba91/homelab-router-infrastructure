@@ -131,7 +131,7 @@ the web UI (8006).
    `Esc` in the console at power-on and pick the CD-ROM once.
 
    ```bash
-   wget -P /var/lib/vz/template/iso https://channels.nixos.org/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso   # the release of nix/flake.nix
+   wget -P /var/lib/vz/template/iso https://channels.nixos.org/nixos-26.11/latest-nixos-minimal-x86_64-linux.iso   # the release of nix/flake.nix
    vzdump "$ROUTER_VMID" --mode stop --compress zstd --storage local   # reused VM only
    qm snapshot "$ROUTER_VMID" pre-nixos                                # reused VM only
    qm set "$ROUTER_VMID" --memory 3072 --ide2 local:iso/latest-nixos-minimal-x86_64-linux.iso,media=cdrom --boot order='scsi0;ide2'

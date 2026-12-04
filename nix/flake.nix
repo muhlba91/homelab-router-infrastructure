@@ -3,7 +3,7 @@
 
   inputs = {
     # Stable release; Renovate proposes the next one.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     deploy-rs = {
       url = "github:serokell/deploy-rs";
