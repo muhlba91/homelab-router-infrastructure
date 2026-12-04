@@ -171,7 +171,7 @@ security:
   crowdsec:
     enabled: true
     banDuration: 4h
-    # enroll once in the CrowdSec console (needs the stack config crowdsec.enrollKey, else off with a warning)
+    # enroll in the CrowdSec console through the module's setup unit (needs the stack config crowdsec.enrollKey, else off with a warning)
     console:
       enabled: false
 
