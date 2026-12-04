@@ -93,8 +93,8 @@ lib.mkMerge [
 
     # Workarounds for the NixOS modules:
     # * the online API's credentials file must exist (empty) before the first registration;
-    # * the registration keeps the static crowdsec user and its own state directory (the
-    #   module's dynamic user would sandbox it further; not tested on a router);
+    # * the bouncer registration unit keeps the static crowdsec user and its own state directory
+    #   (the module's dynamic user would sandbox it further; not tested on a router);
     # * crowdsec.service and crowdsec-setup.service need their directories at start (a deploy
     #   creates them in parallel).
     systemd.tmpfiles.settings."11-crowdsec-capi"."${state}/online_api_credentials.yaml".f = {
@@ -142,9 +142,12 @@ lib.mkMerge [
   (lib.mkIf (cs.enable && cs.console.enable) {
     router.secrets.crowdsec-enroll-key = { };
 
-    # Enrolled by the module's crowdsec-setup unit (the key is a systemd credential). The CLI's
-    # sharing choices land in console.yaml, which the module's tmpfiles rule rewrites from
-    # `settings.console.configuration` (all share_* false) on every activation.
+    # Enrolled by the module's crowdsec-setup unit on every run (the key is a systemd credential;
+    # a failed run is not retried before the next boot or activation). A first enrollment writes
+    # the CLI's default sharing into console.yaml; the module's tmpfiles rule resets it from
+    # `settings.console.configuration` (all share_* false) on every boot and when the tmpfiles
+    # rules change, so the effective value depends on which ran last. An already enrolled
+    # instance keeps the file as it is.
     services.crowdsec.settings.console.enrollKeyFile = config.router.secrets.crowdsec-enroll-key.path;
   })
 ]

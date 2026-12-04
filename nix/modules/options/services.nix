@@ -59,7 +59,8 @@ in
       console.enable = bool false ''
         Enroll the router in the CrowdSec console (as its hostname) from the module's setup
         unit, with the account's enroll key in the secret `crowdsec-enroll-key`; accept it in
-        the console afterwards. The CLI's default sharing applies.
+        the console afterwards. A first enrollment uses the CLI's default sharing until the module
+        resets the console settings to all off (every boot).
       '';
     };
 
