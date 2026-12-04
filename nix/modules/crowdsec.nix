@@ -5,7 +5,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -13,8 +12,6 @@ let
   cs = cfg.security.crowdsec;
   state = "/var/lib/crowdsec/state";
   inherit (config.services.crowdsec) user group;
-  # `cscli console enroll` rewrites this file, so it cannot live in the store.
-  consoleConfig = "${state}/console.yaml";
   enrolled = "${state}/console-enrolled";
   # Never banned by a detection: our networks (a manual decision still applies).
   ownNets =
@@ -60,7 +57,12 @@ lib.mkMerge [
         "crowdsecurity/linux" # sshd, syslog, whitelists of private ranges
         "crowdsecurity/iptables" # kernel firewall log lines (ours: nft-drop-*), port scans
       ];
-      localConfig = {
+      settings = {
+        # The state of the earlier releases stays in place: hub, database and credentials.
+        config = {
+          config_paths.data_dir = state;
+          api.server.online_client.credentials_path = "${state}/online_api_credentials.yaml";
+        };
         acquisitions = [
           {
             source = "journalctl";
@@ -88,36 +90,33 @@ lib.mkMerge [
           (remediation "Range")
         ];
       };
-      settings = {
-        general.api.server.enable = true;
-        lapi.credentialsFile = "${state}/local_api_credentials.yaml";
-        capi.credentialsFile = "${state}/online_api_credentials.yaml";
-      };
     };
 
     # Workarounds for the NixOS modules:
     # * the online API's credentials file must exist (empty) before the first registration;
-    # * the registration runs a bare `cscli` (reads /etc/crowdsec/config.yaml), and as a
-    #   dynamic user it would move /var/lib/crowdsec to /var/lib/private;
-    # * the bouncer must start after its registration, else it misses the API key;
-    # * crowdsec.service needs its directories at start (a deploy creates them in parallel).
+    # * the registration keeps the static crowdsec user and its own state directory (the
+    #   module's dynamic user would sandbox it further; not tested on a router);
+    # * crowdsec.service and crowdsec-setup.service need their directories at start (a deploy
+    #   creates them in parallel).
     systemd.tmpfiles.settings."11-crowdsec-capi"."${state}/online_api_credentials.yaml".f = {
       inherit user group;
       mode = "0600";
     };
-    environment.etc."crowdsec/config.yaml".source =
-      (pkgs.formats.yaml { }).generate "crowdsec.yaml"
-        config.services.crowdsec.settings.general;
 
     systemd.services.crowdsec-firewall-bouncer-register.serviceConfig = {
       DynamicUser = lib.mkForce false;
       StateDirectory = lib.mkForce "crowdsec-firewall-bouncer-register";
     };
-    systemd.services.crowdsec-firewall-bouncer.after = [ "crowdsec-firewall-bouncer-register.service" ];
     systemd.services.crowdsec-dirs = {
       description = "Create the CrowdSec directories";
-      before = [ "crowdsec.service" ];
-      requiredBy = [ "crowdsec.service" ];
+      before = [
+        "crowdsec.service"
+        "crowdsec-setup.service"
+      ];
+      requiredBy = [
+        "crowdsec.service"
+        "crowdsec-setup.service"
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
@@ -146,21 +145,6 @@ lib.mkMerge [
       owner = user;
       inherit group;
     };
-
-    services.crowdsec.settings.general.api.server.console_path = consoleConfig;
-    # Seeded when missing or not crowdsec's (not by tmpfiles: it refuses to hand over a
-    # root-created file in crowdsec's directory), with all sharing off.
-    systemd.services.crowdsec-dirs.serviceConfig.ExecStartPost =
-      let
-        seed =
-          (pkgs.formats.yaml { }).generate "console.yaml"
-            config.services.crowdsec.settings.console.configuration;
-      in
-      pkgs.writeShellScript "crowdsec-console-config" ''
-        set -eu
-        [ "$(stat -c %U ${consoleConfig} 2>/dev/null)" = ${user} ] \
-          || install -o ${user} -g ${group} -m 0600 ${seed} ${consoleConfig}
-      '';
 
     # Once: the marker keeps it from asking the console again on every boot. All sharing
     # options stay off (`--disable all`); the router then waits for acceptance in the console.

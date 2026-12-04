@@ -68,7 +68,7 @@ in
     }
   ];
   # CrowdSec serves its own metrics (127.0.0.1 by default).
-  services.crowdsec.settings.general.prometheus = lib.mkIf (has "crowdsec") {
+  services.crowdsec.settings.config.prometheus = lib.mkIf (has "crowdsec") {
     listen_addr = "0.0.0.0";
     listen_port = crowdsecPort;
   };
