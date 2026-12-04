@@ -158,7 +158,12 @@ in
   router.firewall.services = {
     dhcp = service "udp" [ 67 547 ] [ "lan" ]; # Kea (v4 + v6)
     dns = service "both" [ config.services.adguardhome.settings.dns.port ] [ "lan" "mesh" "trusted" ];
-    dns-ui = service "tcp" [ config.services.adguardhome.port ] [ "lan" "trusted" ]; # AdGuard web UI/API
+    dns-ui =
+      service "tcp"
+        [
+          (lib.toInt (lib.last (lib.splitString ":" config.services.adguardhome.settings.http.address)))
+        ]
+        [ "lan" "trusted" ]; # AdGuard web UI/API
     ntp = service "udp" [ 123 ] [ "lan" ]; # chrony
     ssh = service "tcp" config.services.openssh.ports [
       "lan"
