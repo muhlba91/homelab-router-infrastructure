@@ -37,8 +37,8 @@ repos:
         files: ^infrastructure/.*\.go$
         pass_filenames: false
         require_serial: true
-      # shellcheck, actionlint, markdownlint-cli2 and yamllint: the local hooks use the tools on PATH
-      # (shellcheck, actionlint and markdownlint-cli2 pinned in mise.toml; yamllint is not, YAML-04).
+      # shellcheck, actionlint, rumdl and yamllint: the local hooks use the tools on PATH
+      # (shellcheck, actionlint and rumdl pinned in mise.toml; yamllint is not, YAML-04).
       - id: shellcheck
         name: shellcheck
         language: system
@@ -49,10 +49,10 @@ repos:
         language: system
         entry: actionlint
         files: ^\.github/workflows/.*\.ya?ml$
-      - id: markdownlint
-        name: markdownlint-cli2
+      - id: rumdl
+        name: rumdl
         language: system
-        entry: markdownlint-cli2
+        entry: mise exec -- rumdl check
         types: [markdown]
       - id: yamllint
         name: yamllint

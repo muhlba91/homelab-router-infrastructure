@@ -7,6 +7,7 @@ swapped in for the old router; the rollback is swapping the old one back.
 
 - BIOS: UEFI boot from USB, Secure Boot off, power on after AC loss, the board's own watchdog ("WDT") off (systemd
   uses the Intel TCO watchdog).
+
 - Boot the NixOS minimal ISO from a USB stick (it runs from RAM and does not touch the disk) and collect the values of
   the site file:
 
@@ -26,7 +27,9 @@ disabled deletes its keys) and leave `deploy.automated` off until the swap (CI w
 1. Connect one cable only, to a network with DHCP and internet (the installer builds the system on the box). Never
    connect the router's LAN port to the live LAN before the swap: it brings up the old router's LAN address, DHCP and
    router advertisements.
+
 2. In the console (user `nixos`): `passwd` (temporary, only for copying the key), `ip -br a` (the installer's address).
+
 3. On the workstation (in `nix/`): copy the site's deploy key to `root`, then install (wipes the disk, reboots):
 
    ```bash
@@ -37,6 +40,7 @@ disabled deletes its keys) and leave `deploy.automated` off until the swap (CI w
 
 4. Pull the USB stick when the box reboots (or put the NVMe first in the boot order). systemd-boot is installed to the
    ESP's fallback path, so the firmware boots it without boot entries.
+
 5. Optional: cable a laptop alone to the LAN port (its Wi-Fi off: the live LAN uses the same addresses); the router's
    DHCP gives it an address and the watchdog checks below work on the bench.
 

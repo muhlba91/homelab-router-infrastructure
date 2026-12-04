@@ -1,0 +1,6 @@
+[global]
+disable = ["MD045", "MD057"]
+exclude = ["LICENSE.md"]
+
+[MD013]
+line-length = 200

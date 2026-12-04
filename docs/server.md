@@ -61,6 +61,7 @@ old system).
 
    It kexecs into an installer in RAM (the rescue system needs internet), installs and reboots (about 10 minutes). On
    a NixOS installer (an ISO) it skips the kexec.
+
 4. If the installer's address differs after the kexec (a DHCP client id that the provider does not know), run the
    command again with the new address.
 
