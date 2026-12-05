@@ -220,7 +220,7 @@
   "networkd": {
     "05-lo.network": "[Match]\nName=lo\n\n[Network]\nAddress=2001:db8:7200::1/128\n\n[Route]\nDestination=2001:db8:7200::/56\nType=blackhole\n\n",
     "10-lan.link": "[Match]\nMACAddress=02:00:00:72:00:02\n\n[Link]\nName=lan0\n\n",
-    "10-wan.link": "[Match]\nMACAddress=02:00:00:72:00:01\n\n[Link]\nName=wan0\n\n",
+    "10-wan.link": "[Match]\nMACAddress=02:00:00:72:00:01\nType=ether\n\n[Link]\nName=wan0\n\n",
     "10-wan.network": "[Match]\nName=wan0\n\n[Link]\nRequiredForOnline=carrier\n\n[Network]\nIPv6AcceptRA=false\nLinkLocalAddressing=no\nVLAN=wan0.31\n\n",
     "11-wan.network": "[Match]\nName=wan0.31\n\n[Link]\nRequiredForOnline=routable\n\n[Network]\nDHCP=yes\nIPv6AcceptRA=true\n\n[RoutingPolicyRule]\nFamily=both\nFirewallMark=268435456/268435456\nPriority=900\nTable=200\n\n[Route]\nGateway=_dhcp4\nTable=200\n\n[Route]\nGateway=_ipv6ra\nTable=200\n\n[DHCPv6]\nWithoutRA=solicit\n\n[CAKE]\nBandwidth=45M\nFlowIsolationMode=dual-src-host\nNAT=true\nPriorityQueueingPreset=diffserv4\n\n",
     "20-lan.network": "[Match]\nName=lan0\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nConfigureWithoutCarrier=true\nIPv6AcceptRA=false\nAddress=10.72.0.1/16\nAddress=2001:db8:72:1::1/64\n\n",

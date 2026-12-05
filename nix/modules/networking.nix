@@ -128,9 +128,11 @@ in
     "net.ipv4.tcp_syncookies" = 1;
   };
 
-  # NICs are renamed by MAC so names do not depend on PCI slot order.
+  # NICs are renamed by MAC so names do not depend on PCI slot order. The WAN link matches
+  # only the physical NIC (type ether): its VLAN device shares the MAC and would fail to rename.
   systemd.network.links."10-wan" = {
     matchConfig.MACAddress = wan.mac;
+    matchConfig.Type = "ether";
     linkConfig.Name = d.wanParent;
   };
   systemd.network.links."10-lan" = lib.mkIf (!cfg.lan.bridge) {

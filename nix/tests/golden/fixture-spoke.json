@@ -194,7 +194,7 @@
   "networkd": {
     "05-lo.network": "[Match]\nName=lo\n\n[Network]\nAddress=10.71.255.1/32\nAddress=fd71:0:0:ff::1/128\n\n",
     "10-lan.link": "[Match]\nMACAddress=02:00:00:71:00:02\n\n[Link]\nName=lan0\n\n",
-    "10-wan.link": "[Match]\nMACAddress=02:00:00:71:00:01\n\n[Link]\nName=wan0\n\n",
+    "10-wan.link": "[Match]\nMACAddress=02:00:00:71:00:01\nType=ether\n\n[Link]\nName=wan0\n\n",
     "10-wan.network": "[Match]\nName=wan0\n\n[Link]\nRequiredForOnline=routable\n\n[Network]\nIPv6AcceptRA=false\nAddress=192.0.2.10/24\nAddress=2001:db8:0:1::10/64\n\n[RoutingPolicyRule]\nFamily=both\nFirewallMark=268435456/268435456\nPriority=900\nTable=200\n\n[Route]\nGateway=192.0.2.1\n\n[Route]\nGateway=2001:db8:0:1::1\n\n[Route]\nGateway=192.0.2.1\nTable=200\n\n[Route]\nGateway=2001:db8:0:1::1\nTable=200\n\n",
     "20-lan.network": "[Match]\nName=lan0\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nConfigureWithoutCarrier=true\nIPv6AcceptRA=false\nAddress=10.71.0.1/16\nAddress=fd71:0:0:1::1/64\n\n",
     "40-mesh.netdev": "[NetDev]\nKind=vrf\nName=mesh\n\n[VRF]\nTable=1001\n\n",
