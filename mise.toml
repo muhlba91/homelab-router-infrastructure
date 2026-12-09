@@ -10,6 +10,6 @@ fnox = { version = "v1.51.0", workflow = "release.yml" }
 go = "1.27.4"
 golangci-lint = "2.15.0"
 pulumi = "3.279.0"
-rumdl = "v0.4.0"
+rumdl = "v0.4.1"
 shellcheck = "0.12.0"
 vault = "2.2.2"
