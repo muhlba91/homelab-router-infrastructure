@@ -197,6 +197,11 @@ lib.runTests {
       "[/spoke.example.org/]10.71.0.1"
     ];
   };
+  # Merged duplicate queries must keep the upstream's response code (dnsproxy#535).
+  testDnsPendingRequests = {
+    expr = home.config.services.adguardhome.settings.dns.pending_requests.enabled;
+    expected = false;
+  };
   testMetricsPorts = {
     expr = lib.sort lib.lessThan home.config.router.firewall.services.metrics.ports;
     expected = [

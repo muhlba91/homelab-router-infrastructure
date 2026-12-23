@@ -105,6 +105,9 @@ in
         bootstrap_dns = rlib.quad9.v4 ++ rlib.quad9.v6;
         upstream_mode = "load_balance";
         enable_dnssec = true;
+        # dnsproxy merges identical in-flight queries and answers the merged ones with an empty
+        # NOERROR instead of the upstream's NXDOMAIN (AdguardTeam/dnsproxy#535, fix in #542)
+        pending_requests.enabled = false;
         refuse_any = true;
         ratelimit = 1000; # queries/s per client: far above normal use, stops a runaway client
         cache_enabled = true;

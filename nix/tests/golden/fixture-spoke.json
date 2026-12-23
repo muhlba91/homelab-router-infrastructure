@@ -19,6 +19,9 @@
       "cache_optimistic": true,
       "cache_size": 4194304,
       "enable_dnssec": true,
+      "pending_requests": {
+        "enabled": false
+      },
       "port": 53,
       "ratelimit": 1000,
       "refuse_any": true,
