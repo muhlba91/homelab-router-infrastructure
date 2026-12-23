@@ -14,12 +14,12 @@
 let
   cfg = config.router;
 
-  # The site's own domain is answered by this router's AdGuard (its rewrites, so CNAME targets
-  # inside the domain resolve too), like the other sites' domains by theirs.
+  # The site's own domain has no forward of its own: pointing it at this router's address makes
+  # AdGuard ask itself, and a name without a rewrite loops until the 20 s upstream timeout.
   ownDomain = "[/${cfg.site.domain}/]${cfg.derived.lanAddr4}";
 
-  # The parent zone of all site domains goes to its authoritative servers; the site domains
-  # above it stay more specific.
+  # The parent zone of all site domains goes to its authoritative servers, also for the site's own
+  # domain; the other sites' domains above it stay more specific.
   parentZone = "[/${rlib.cloudDnsZone.name}/]${lib.concatStringsSep " " rlib.cloudDnsZone.servers}";
 
   # Filter exceptions for every site (services that break behind the blocklists).
@@ -98,7 +98,6 @@ in
         port = 53;
         upstream_dns = [
           "tls://dns10.quad9.net"
-          ownDomain
           parentZone
         ]
         ++ lib.remove ownDomain cfg.dns.conditionalForwards;
