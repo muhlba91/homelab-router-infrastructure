@@ -244,8 +244,8 @@ observability:
   logging:
     vector:
       enabled: true
-      # the cluster's Vector (VIP; IPv6: [fc00:db8:111::200:1]:6000)
-      address: 10.111.200.1:6000
+      # the cluster's Vector (VIP; IPv6: [fdb9:4fc:8c6d:103::200:1]:6000)
+      address: 10.150.191.1:6000
 
 # optional transport settings
 transport:
