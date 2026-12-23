@@ -29,6 +29,7 @@
       "upstream_dns": [
         "tls://dns10.quad9.net",
         "[/spoke.example.org/]10.71.0.1",
+        "[/internal.muehlbachler.io/]216.239.32.108 216.239.34.108 216.239.36.108 216.239.38.108",
         "[/home.example.org/]10.72.0.1"
       ],
       "upstream_mode": "load_balance"

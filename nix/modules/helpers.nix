@@ -14,6 +14,18 @@
         "2620:fe::fe:10"
       ];
     };
+    # Authoritative servers (ns-cloud-c1 to c4) of the Cloud DNS zone that holds the sites' domains.
+    # AdGuard asks them directly: through Quad9, 15 to 25% of the lookups for a name that does
+    # not exist in the zone fail (SERVFAIL, or an empty answer that resolvers of musl stop at).
+    cloudDnsZone = {
+      name = "internal.muehlbachler.io";
+      servers = [
+        "216.239.32.108"
+        "216.239.34.108"
+        "216.239.36.108"
+        "216.239.38.108"
+      ];
+    };
     quote = map (s: ''"${s}"'');
     nftSet = l: "{ ${lib.concatStringsSep ", " l} }";
     isV6 = a: lib.hasInfix ":" a;

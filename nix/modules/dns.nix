@@ -18,6 +18,10 @@ let
   # inside the domain resolve too), like the other sites' domains by theirs.
   ownDomain = "[/${cfg.site.domain}/]${cfg.derived.lanAddr4}";
 
+  # The parent zone of all site domains goes to its authoritative servers; the site domains
+  # above it stay more specific.
+  parentZone = "[/${rlib.cloudDnsZone.name}/]${lib.concatStringsSep " " rlib.cloudDnsZone.servers}";
+
   # Filter exceptions for every site (services that break behind the blocklists).
   allowRules = [
     "@@||apps.apple.com^$important"
@@ -95,6 +99,7 @@ in
         upstream_dns = [
           "tls://dns10.quad9.net"
           ownDomain
+          parentZone
         ]
         ++ lib.remove ownDomain cfg.dns.conditionalForwards;
         bootstrap_dns = rlib.quad9.v4 ++ rlib.quad9.v6;
