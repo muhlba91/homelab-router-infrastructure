@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/KitStream/netbird-pulumi-provider/sdk/go/netbird v0.0.0-20260919191558-542a8c184da4
-	github.com/muhlba91/pulumi-shared-library v0.0.0-20261224065617-1a421bf1199d
-	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.3
+	github.com/muhlba91/pulumi-shared-library v0.0.0-20261224134957-cde237148689
+	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.4
 	github.com/pulumi/pulumi/sdk/v3 v3.283.0
 	github.com/rs/zerolog v1.35.1
 	github.com/stretchr/testify v1.12.1
@@ -81,7 +81,7 @@ require (
 	github.com/pkg/term v1.1.0 // indirect
 	github.com/pulumi/appdash v0.0.0-20231130102222-75f619a67231 // indirect
 	github.com/pulumi/pulumi-cloud-sdk/go v1.20261210.0 // indirect
-	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6 // indirect
+	github.com/pulumi/pulumi-random/sdk/v4 v4.21.7 // indirect
 	github.com/pulumiverse/pulumi-scaleway/sdk v1.65.0 // indirect
 	github.com/pulumiverse/pulumi-time/sdk v0.1.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
