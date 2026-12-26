@@ -108,7 +108,7 @@ in
       default = [ ];
       description = ''
         Site-owned public IPv6 prefixes: each gets an anchor address on the loopback and a
-        blackhole route, so BGP can originate it (more-specifics from downstream win).
+        blackhole route, so BGP can originate it (more-specifics from BGP neighbors on the LAN win).
       '';
     };
 

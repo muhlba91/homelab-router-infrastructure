@@ -200,7 +200,7 @@ in
   };
 
   # Loopback: site-owned public prefixes (an anchor address plus a blackhole route, so BGP
-  # can originate the prefix; more-specifics from downstream win) and extra host addresses.
+  # can originate the prefix; more-specifics from BGP neighbors on the LAN win) and extra host addresses.
   systemd.network.networks."05-lo" = lib.mkIf (cfg.publicV6 != [ ] || cfg.loopbacks != [ ]) {
     matchConfig.Name = "lo";
     address =

@@ -45,7 +45,7 @@ let
       inPolicy = mkOption {
         type = policy;
         default = "strict";
-        description = "Routes accepted from this neighbor. `strict`: only router.bgp.accept4/accept6 (any length), never our own originated prefixes back; `allow-all`: everything; `deny-all`: nothing.";
+        description = "Routes accepted from this neighbor. `strict`: only router.bgp.accept4/accept6 (any length), never our own originated prefixes back, except parts of the site's publicV6 from a neighbor on the LAN (`iface`); `allow-all`: everything; `deny-all`: nothing.";
       };
       outPolicy = mkOption {
         type = policy;

@@ -7,6 +7,8 @@
 # from wt0's address and keeps its settings (timer: also heals a re-enrollment).
 # Egress: sources of the public prefixes use the hub's default route in the mesh table (policy
 # rules), after the specific routes of the main table.
+# Traffic from the mesh to the site's public prefixes is routed by the main table, never by the
+# hub's default route in the mesh table (a loop).
 {
   config,
   lib,
@@ -28,8 +30,9 @@ let
   wt = cfg.transport.netbird.iface;
   # Whether an egress source lies inside a prefix of the site.
   ownSource = s: lib.any (p: rlib.within6 p.prefix s) cfg.publicV6;
-  # Policy rule priorities of the egress: the main table first (below the default rule of
-  # the main table, 32766), then the mesh table.
+  # Policy rule priorities: traffic to the site's public prefixes, then the egress: the main
+  # table first (below the default rule of the main table, 32766), then the mesh table.
+  sitePrio = 499;
   mainPrio = 500;
   meshPrio = 501;
 
@@ -117,23 +120,30 @@ in
       linkConfig.RequiredForOnline = "no";
       # Egress: the specific routes of the main table first (the LAN, the other sites), then
       # the default route of the mesh table (the hub); without one, the site's default route.
-      routingPolicyRules = lib.optionals ev.egress.enable (
-        lib.concatMap (source: [
-          {
-            Family = "ipv6";
-            From = source;
-            Table = "main";
-            SuppressPrefixLength = 0;
-            Priority = mainPrio;
-          }
-          {
-            Family = "ipv6";
-            From = source;
-            Table = ev.table;
-            Priority = meshPrio;
-          }
-        ]) ev.egress.sources
-      );
+      routingPolicyRules =
+        map (p: {
+          Family = "ipv6";
+          To = p.prefix;
+          Table = "main";
+          Priority = sitePrio;
+        }) cfg.publicV6
+        ++ lib.optionals ev.egress.enable (
+          lib.concatMap (source: [
+            {
+              Family = "ipv6";
+              From = source;
+              Table = "main";
+              SuppressPrefixLength = 0;
+              Priority = mainPrio;
+            }
+            {
+              Family = "ipv6";
+              From = source;
+              Table = ev.table;
+              Priority = meshPrio;
+            }
+          ]) ev.egress.sources
+        );
     };
     systemd.network.netdevs."41-${evpnBridge}" = {
       netdevConfig = {

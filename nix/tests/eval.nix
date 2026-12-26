@@ -703,6 +703,51 @@ lib.runTests {
       home = true;
     };
   };
+  # Parts of the site's publicV6: accepted from a strict neighbor on the LAN only, never from
+  # the mesh, and not passed on to it.
+  testBgpSitePrefixes =
+    let
+      frr = s: s.config.services.frr.config;
+      f = frr home;
+      lanPeer = p: { router.bgp.peers = lib.mkForce (map (q: q // p) home.config.router.bgp.peers); };
+    in
+    {
+      expr = {
+        list = has "ipv6 prefix-list SITE6 seq 10 permit 2001:db8:7200::/56 ge 57" f;
+        lan = has "route-map PEER-IN6-LAN-TRANSIT in" f;
+        rule = lib.any (
+          r: r.To or null == "2001:db8:7200::/56" && r.Table == "main"
+        ) home.config.systemd.network.networks."40-mesh".routingPolicyRules;
+        mesh = has "import vrf route-map PEER-IN6\n" f;
+        # the map into the VRF, which the other sites see, lets only the whole prefix through
+        announced = has "ipv6 prefix-list OUT6 seq 10 permit 2001:db8:7200::/56\n" f;
+        noTransit = has "route-map PEER-IN6-LAN in" (
+          frr (
+            with' home (lanPeer {
+              transit = false;
+            })
+          )
+        );
+        notOnLan = has "SITE6" (
+          frr (
+            with' home (lanPeer {
+              iface = null;
+            })
+          )
+        );
+        noPublic = has "SITE6" (frr spoke);
+      };
+      expected = {
+        list = true;
+        lan = true;
+        rule = true;
+        mesh = true;
+        announced = true;
+        noTransit = true;
+        notOnLan = false;
+        noPublic = false;
+      };
+    };
   testEvpnRecovery = {
     expr =
       let
@@ -731,7 +776,7 @@ lib.runTests {
   testEvpnEgress =
     let
       egress = home.extendModules { modules = [ { router.evpn.egress.enable = true; } ]; };
-      rules = s: s.config.systemd.network.networks."40-mesh".routingPolicyRules;
+      rules = s: lib.filter (r: r ? From) s.config.systemd.network.networks."40-mesh".routingPolicyRules;
     in
     {
       expr = [
