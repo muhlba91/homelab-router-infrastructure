@@ -140,7 +140,11 @@ in
       extraForwardRules = mkOption {
         type = types.lines;
         default = "";
-        description = "Raw nftables rules at the end of the forward chain (before the drop policy).";
+        description = ''
+          Raw nftables rules at the end of the forward chain (before the drop policy), e.g. to
+          open a port of a LAN host to the internet, also for an address of publicV6:
+          `ip6 daddr 2001:db8::1 tcp dport { 80, 443 } accept`.
+        '';
       };
     };
   };

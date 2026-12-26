@@ -265,7 +265,10 @@ in
         ${lib.optionalString hasMesh ''
           # TCP MSS follows the path MTU of the mesh (VXLAN 1370 < 1500), both directions
           oifname ${meshSet} tcp flags syn tcp option maxseg size set rt mtu
-          iifname ${meshSet} oifname "${lanIf}" accept  # mesh -> lan (spoke: no transit)
+          # mesh -> lan (spoke: no transit): only our networks. The internet reaches the public
+          # prefixes through the mesh too: its ports are opened per address (extraForwardRules)
+          iifname ${meshSet} oifname "${lanIf}" ip saddr @trusted4 accept
+          iifname ${meshSet} oifname "${lanIf}" ip6 saddr @trusted6 accept
         ''}
         ${lib.optionalString (hasMesh && wanNet != null) ''
           iifname ${meshSet} oifname "${wanIf}" ip daddr ${wanNet} accept  # mesh -> announced WAN net

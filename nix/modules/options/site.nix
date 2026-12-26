@@ -55,9 +55,8 @@ in
     trusted = {
       v4 = typedD (types.listOf cidr4) [ "10.0.0.0/8" ] ''
         Our other networks (zone `trusted`): may reach the router services that allow
-        `trusted` (router.firewall.services) from the LAN and the mesh (the WAN only with
-        trusted.onWan, which also lets them open connections into the LAN), and are routed,
-        never NATed.
+        `trusted` (router.firewall.services) and open connections into the LAN, from the mesh
+        (from the WAN only with trusted.onWan), and are routed, never NATed.
       '';
       v6 = typedD (types.listOf cidr6) [
         "fc00::/7"

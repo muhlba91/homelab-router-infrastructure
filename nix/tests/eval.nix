@@ -286,6 +286,24 @@ lib.runTests {
       ];
     };
   };
+  # The mesh also carries the internet (publicV6): only our networks reach the LAN from it.
+  testFirewallMeshToLan =
+    let
+      r = rules home;
+      from = ''iifname { "br50001", "mesh" } oifname "lan0"'';
+    in
+    {
+      expr = {
+        v4 = has "${from} ip saddr @trusted4 accept" r;
+        v6 = has "${from} ip6 saddr @trusted6 accept" r;
+        everyone = has "${from} accept" r;
+      };
+      expected = {
+        v4 = true;
+        v6 = true;
+        everyone = false;
+      };
+    };
   # The underlay: WireGuard not from the mesh, never out through it (no tunnel inside
   # itself), VXLAN only from the overlay range on wt0.
   testFirewallUnderlay = {

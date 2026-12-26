@@ -220,8 +220,16 @@ cd ../nix && OUTPUTS=/tmp/render/outputs ./router check
 ## Router Ports
 
 The ports a router accepts connections on. Everything else is dropped. Sources are zones: `lan` (the site's LAN), `mesh`
-(the other sites, routed through the EVPN overlay), `trusted` (the trusted networks of the site file; on the WAN only if
-allowed there) and `wan`.
+(routed in through the EVPN overlay: the other sites, but also the internet towards the public prefixes), `trusted` (the
+trusted networks of the site file; on the WAN only if allowed there) and `wan`.
+
+From the mesh only the trusted networks reach the LAN. A port of a LAN host is opened to the internet per address, also
+for an address of the site's public prefix (`firewall.extraForwardRules`):
+
+```yaml
+extraForwardRules: |
+  ip6 daddr 2001:db8:7200:e1::1 tcp dport { 80, 443 } accept
+```
 
 The services of a site can be overridden in its site file (`firewall.services`); optional features open their ports only
 when enabled. The source of truth is [firewall.nix](nix/modules/options/firewall.nix): keep this table in sync.
