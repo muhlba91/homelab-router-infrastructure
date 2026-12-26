@@ -43,10 +43,11 @@ func Run(ctx *pulumi.Context) error {
 		return pErr
 	}
 
-	netbirdConfig.Reflectors, err = netbird.LookupReflectors(ctx, netbirdProvider, sites)
-	if err != nil {
-		return err
+	reflectors, rErr := netbird.LookupReflectors(ctx, netbirdProvider, sites)
+	if rErr != nil {
+		return rErr
 	}
+	netbirdConfig.Reflectors = reflectors
 
 	outputs := pulumi.Map{}
 	for _, data := range sites {

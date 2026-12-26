@@ -1,6 +1,7 @@
 package program_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -213,4 +214,55 @@ func TestRunVars(t *testing.T) {
 		assert.NotContains(t, string(content), "hostname = \""+filepath.Base(filepath.Dir(file)), file)
 		assert.NotContains(t, string(content), "mock-pat", file)
 	}
+}
+
+// TestRunReflectorAndUpstream checks the rendered reflectors (never the site itself) and own upstreams.
+func TestRunReflectorAndUpstream(t *testing.T) {
+	const evpn = `transport: {netbird: {enabled: true}}
+bgp:
+  asn: 64500
+  evpn: {enabled: true, reflector: %t, egress: {enabled: true}}
+`
+	const upstream = `  upstreamNetworks: ["2001:db8::/48"]
+  upstreams:
+    - name: transit-a
+      asn: 64601
+      interfaceName: gre-a
+      enforceFirstAs: false
+      localPref: 50
+      prepend: 3
+      addresses: ["2001:db8:ffff::1"]
+      gre:
+        remoteIp: 192.0.2.1
+        tunnelIp: "2001:db8:ffff::2/64"
+        linkLocalIp: "fe80::2/64"
+        type: gretap
+        key: 10
+        mtu: 1462
+`
+	render(t, t.TempDir(), renderOptions{sites: map[string]string{
+		"edge":  "name: edge\nenabled: true\n" + requiredFields + fmt.Sprintf(evpn, true) + upstream,
+		"spoke": "name: spoke\nenabled: true\n" + requiredFields + fmt.Sprintf(evpn, false),
+	}})
+
+	// vars returns the rendered vars.nix of a site with single spaces.
+	vars := func(name string) string {
+		content, err := os.ReadFile(filepath.Join("outputs", "sites", name, "vars.nix"))
+		require.NoError(t, err)
+		return strings.Join(strings.Fields(string(content)), " ")
+	}
+	edge, spoke := vars("edge"), vars("spoke")
+
+	const entry = `{ name = "edge"; address = "10.253.0.9"; }`
+	assert.Contains(t, edge, "reflector = true;")
+	assert.NotContains(t, edge, entry, "a reflector must not connect to itself")
+	assert.NotContains(t, spoke, "reflector = true;")
+	assert.Contains(t, spoke, entry)
+
+	assert.Contains(t, edge, `upstreamNetworks = [ "2001:db8::/48" ];`)
+	assert.Contains(t, edge, `upstreams = [ { name = "transit-a"; remoteAs = 64601; iface = "gre-a"; `+
+		`addresses = [ "2001:db8:ffff::1" ]; enforceFirstAs = false; localPref = 50; prepend = 3; `+
+		`gre = { remote = "192.0.2.1"; address = "2001:db8:ffff::2/64"; linkLocal = "fe80::2/64"; `+
+		`type = "gretap"; key = 10; mtu = 1462; }; } ];`)
+	assert.NotContains(t, spoke, "upstreams")
 }

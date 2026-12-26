@@ -3,6 +3,7 @@ package site
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
 
 	"github.com/muhlba91/pulumi-shared-library/pkg/util/defaults"
@@ -17,6 +18,10 @@ const (
 	maxPrepend = 10
 	// maxLocalPref keeps an upstream below the offset the router adds.
 	maxLocalPref = 1000
+	// defaultGREMTU is the default MTU of a tunnel in bytes.
+	defaultGREMTU = 1472
+	// defaultLocalPref is the default preference of an upstream.
+	defaultLocalPref = 100
 )
 
 // UpstreamConfig defines an own upstream of a site (the format of the core infrastructure's neighbor files).
@@ -29,7 +34,7 @@ type UpstreamConfig struct {
 	Addresses []string `yaml:"addresses"`
 	// InterfaceName is the name of the GRE interface; without a GRE block, that of another upstream's tunnel.
 	InterfaceName string `yaml:"interfaceName"`
-	// EnforceFirstAS rejects updates whose AS path does not start with the ASN; false for route servers.
+	// EnforceFirstAS rejects updates whose AS path does not start with the ASN; false for route servers (default: true).
 	EnforceFirstAS *bool `yaml:"enforceFirstAs,omitempty"`
 	// LocalPref is the preference of its default route among the own upstreams (default: 100): the highest is used.
 	LocalPref *int `yaml:"localPref,omitempty"`
@@ -106,13 +111,22 @@ func (u *UpstreamConfig) validate(i int) []error {
 	if u.Name == "" || u.ASN == 0 || len(u.Addresses) == 0 {
 		errs = append(errs, fmt.Errorf("bgp.upstreams[%d]: name, asn and addresses are required", i))
 	}
+	if u.Name != "" && !regexp.MustCompile(`^[a-z0-9-]+$`).MatchString(u.Name) {
+		errs = append(errs, fmt.Errorf("bgp.upstreams[%d].name: %q must only contain a-z, 0-9 and -", i, u.Name))
+	}
+	for _, a := range u.Addresses {
+		// The health check compares them with the addresses FRR prints.
+		if addr, err := netip.ParseAddr(a); err != nil || addr.String() != a {
+			errs = append(errs, fmt.Errorf("bgp.upstreams[%d].addresses: %q is not an address in its short form", i, a))
+		}
+	}
 	if !regexp.MustCompile(`^gre-[a-z0-9-]{1,11}$`).MatchString(u.InterfaceName) {
 		errs = append(errs, fmt.Errorf(
 			"bgp.upstreams[%d].interfaceName: %q is not gre-<name> with at most %d characters",
 			i, u.InterfaceName, maxIfaceName,
 		))
 	}
-	if p := defaults.GetOrDefault(u.LocalPref, 1); p < 1 || p > maxLocalPref {
+	if p := defaults.GetOrDefault(u.LocalPref, defaultLocalPref); p < 1 || p > maxLocalPref {
 		errs = append(errs, fmt.Errorf("bgp.upstreams[%d].localPref: must be from 1 to %d", i, maxLocalPref))
 	}
 	if p := defaults.GetOrDefault(u.Prepend, 0); p < 0 || p > maxPrepend {
@@ -135,7 +149,7 @@ func (g *GREConfig) validate(i int) []error {
 	if t := defaults.GetOrDefault(g.Type, "gre"); t != "gre" && t != "gretap" {
 		errs = append(errs, fmt.Errorf("bgp.upstreams[%d].gre.type: %q is not gre or gretap", i, t))
 	}
-	if m := defaults.GetOrDefault(g.MTU, maxGREMTU); m < minGREMTU || m > maxGREMTU {
+	if m := defaults.GetOrDefault(g.MTU, defaultGREMTU); m < minGREMTU || m > maxGREMTU {
 		errs = append(errs, fmt.Errorf("bgp.upstreams[%d].gre.mtu: must be from %d to %d", i, minGREMTU, maxGREMTU))
 	}
 

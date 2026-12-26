@@ -44,6 +44,8 @@ func TestValidateUpstreams(t *testing.T) {
 		"empty":         {func(b *site.BGPConfig) { b.Upstreams[1] = nil }, "bgp.upstreams[1]"},
 		"no asn":        {func(b *site.BGPConfig) { b.Upstreams[0].ASN = 0 }, "name, asn and addresses"},
 		"same name":     {func(b *site.BGPConfig) { b.Upstreams[1].Name = "a" }, "listed twice"},
+		"name":          {func(b *site.BGPConfig) { b.Upstreams[0].Name = "Transit_A" }, "must only contain"},
+		"address":       {func(b *site.BGPConfig) { b.Upstreams[0].Addresses[0] = "2001:DB8:ffff::1" }, "short form"},
 		"interface":     {func(b *site.BGPConfig) { b.Upstreams[0].InterfaceName = "wan0" }, "is not gre-"},
 		"no tunnel":     {func(b *site.BGPConfig) { b.Upstreams[1].InterfaceName = "gre-b" }, "has no gre tunnel"},
 		"two tunnels":   {func(b *site.BGPConfig) { b.Upstreams[1].GRE = b.Upstreams[0].GRE }, "has two tunnels"},

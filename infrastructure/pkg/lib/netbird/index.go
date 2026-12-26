@@ -7,6 +7,7 @@ import (
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/netbird/setupkey"
 	"github.com/muhlba91/pulumi-shared-library/pkg/model/rotation"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/rs/zerolog/log"
 
 	"github.com/muhlba91/homelab-router-infrastructure/pkg/lib/config"
 	"github.com/muhlba91/homelab-router-infrastructure/pkg/model/config/site"
@@ -76,41 +77,47 @@ func LookupReflectors(
 			continue
 		}
 
-		peers, err := nbProvider.GetPeers(
+		peers, lErr := nbProvider.GetPeers(
 			ctx,
 			&nbProvider.GetPeersArgs{Name: pulumi.StringRef(data.Name)},
 			pulumi.Provider(provider),
 		)
-		if err != nil {
-			return nil, fmt.Errorf("site %q: bgp.evpn.reflector: listing the NetBird peers: %w", data.Name, err)
+		if lErr != nil {
+			log.Err(lErr).Msgf("[netbird][reflector] error listing the peers of site: %s", data.Name)
+			return nil, lErr
 		}
 		if len(peers.Ids) == 0 {
 			msg := fmt.Sprintf(
 				"site %q: not enrolled in NetBird yet, the other sites do not use it as a reflector: run again afterwards",
 				data.Name,
 			)
-			if lErr := ctx.Log.Warn(msg, nil); lErr != nil {
-				return nil, lErr
+			if wErr := ctx.Log.Warn(msg, nil); wErr != nil {
+				return nil, wErr
 			}
 			continue
 		}
 		if len(peers.Ids) > 1 {
-			return nil, fmt.Errorf(
+			dErr := fmt.Errorf(
 				"site %q: bgp.evpn.reflector: %d NetBird peers have this name, remove the old ones",
 				data.Name, len(peers.Ids),
 			)
+			log.Err(dErr).Msgf("[netbird][reflector] error finding the peer of site: %s", data.Name)
+			return nil, dErr
 		}
 
-		peer, err := nbProvider.LookupPeer(
+		peer, pErr := nbProvider.LookupPeer(
 			ctx,
 			&nbProvider.LookupPeerArgs{Id: pulumi.StringRef(peers.Ids[0])},
 			pulumi.Provider(provider),
 		)
-		if err != nil {
-			return nil, fmt.Errorf("site %q: bgp.evpn.reflector: reading the NetBird peer: %w", data.Name, err)
+		if pErr != nil {
+			log.Err(pErr).Msgf("[netbird][reflector] error reading the peer of site: %s", data.Name)
+			return nil, pErr
 		}
 		if peer.Ip == "" {
-			return nil, fmt.Errorf("site %q: bgp.evpn.reflector: the NetBird peer has no address", data.Name)
+			aErr := fmt.Errorf("site %q: bgp.evpn.reflector: the NetBird peer has no address", data.Name)
+			log.Err(aErr).Msgf("[netbird][reflector] error reading the address of site: %s", data.Name)
+			return nil, aErr
 		}
 		reflectors = append(reflectors, netbirdModel.Reflector{Name: data.Name, IP: peer.Ip})
 	}

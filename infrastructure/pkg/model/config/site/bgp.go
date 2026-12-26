@@ -52,14 +52,14 @@ type EVPNConfig struct {
 	// Enabled indicates whether EVPN is enabled for the site; it needs NetBird.
 	Enabled *bool `yaml:"enabled,omitempty"`
 	// Reflector indicates whether the site's router reflects the routes between the sites too, next to the hub: every
-	// other site gets a session to it once it is enrolled in NetBird (its address is looked up).
+	// other site gets a session to it once it is enrolled in NetBird (its address is looked up; default: false).
 	Reflector *bool `yaml:"reflector,omitempty"`
-	// Egress is the Internet egress of exposed services through the hub.
+	// Egress is the Internet egress of exposed services through an own upstream or the hub.
 	Egress *EgressConfig `yaml:"egress,omitempty"`
 }
 
 // EgressConfig defines the Internet egress of the exposed services of a site: the provider drops sources of the
-// public prefixes, so their packets leave through the hub (default route of the EVPN VRF; needs the hub's egress).
+// public prefixes, so their packets leave through an own upstream or the hub (default route of the EVPN VRF; needs the hub's egress).
 type EgressConfig struct {
 	// Enabled indicates whether the egress is enabled.
 	Enabled *bool `yaml:"enabled,omitempty"`
