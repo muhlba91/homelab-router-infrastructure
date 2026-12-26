@@ -1,5 +1,5 @@
-# EVPN/L3VNI over the NetBird underlay: the hub is the only BGP neighbor and reflects the
-# routes of all sites (type-5); traffic goes site-to-site directly over the overlay.
+# EVPN/L3VNI over the NetBird underlay: the hub (and sites with evpn.reflector) reflects
+# the routes of all sites (type-5); traffic goes site-to-site directly over the overlay.
 # VRF `mesh` carries only the L3VNI; the LAN and all services stay in the default VRF and
 # FRR leaks routes both ways (modules/bgp.nix). Devices: VRF <- bridge (router MAC) <- VXLAN.
 # The VXLAN's local address is our NetBird overlay IP, which only exists after the first

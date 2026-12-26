@@ -41,8 +41,18 @@ reach the router (firewall or NAT in front of it).
 ```
 
 - Two rules per source: the main table without default routes, then the mesh table.
-- The mesh table's default route points to the hub; the site's own default route is unchanged.
+- The mesh table's default route points to the hub (or to an own upstream); the site's own default route is unchanged.
 - `<SOURCE>` (an address inside the egress sources) reaches the internet.
+
+### Upstreams (sites with `bgp.upstreams`)
+
+```bash
+./router ssh <site> "sudo vtysh -c 'show bgp ipv6 unicast summary'"
+./router ssh <site> "ip -6 route show default; ip -6 route show table 1001 default"
+```
+
+- Every upstream is established.
+- The first default route is the provider's, the second one points to a `gre-` interface.
 
 ## 4. Traffic from the router
 

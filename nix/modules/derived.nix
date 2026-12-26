@@ -32,6 +32,8 @@ in
     wanNet6 = if cfg.wan.v6.announce then rlib.network6 cfg.wan.v6.address else null;
     # Some BGP neighbor uses BFD (none while BGP is off).
     anyBfd = cfg.bgp.enable && lib.any (p: p.bfd) cfg.bgp.peers;
+    # Tunnel interfaces of the site's own upstreams.
+    upstreamIfs = lib.unique (map (u: u.iface) (lib.optionals cfg.bgp.enable cfg.bgp.upstreams));
     # Bytes VXLAN adds to the underlay MTU.
     vxlanOverhead = 50;
     # IANA UDP port of VXLAN.

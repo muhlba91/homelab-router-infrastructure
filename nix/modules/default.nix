@@ -24,6 +24,7 @@
     ./bgp.nix
     ./evpn.nix
     ./evpn-recovery.nix
+    ./upstreams.nix
     ./transport/netbird.nix
     ./health.nix
   ];

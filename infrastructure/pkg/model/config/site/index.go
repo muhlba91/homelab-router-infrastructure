@@ -66,6 +66,11 @@ func (c *Config) UsesNetbird() bool {
 		defaults.GetOrDefault(c.Transport.NetBird.Enabled, defaultNetbirdEnabled)
 }
 
+// UsesEVPN reports whether the site runs EVPN (bgp.evpn.enabled).
+func (c *Config) UsesEVPN() bool {
+	return c.BGP != nil && c.BGP.EVPN != nil && defaults.GetOrDefault(c.BGP.EVPN.Enabled, false)
+}
+
 // UsesCrowdSecConsole reports whether the router runs CrowdSec and enrolls it in the console
 // (security.crowdsec.enabled and security.crowdsec.console.enabled).
 func (c *Config) UsesCrowdSecConsole() bool {

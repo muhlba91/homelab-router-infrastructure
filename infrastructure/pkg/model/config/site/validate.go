@@ -342,7 +342,7 @@ func (c *Config) validateHairpin() []error {
 // validateBGP checks the BGP section and its dependencies on EVPN and NetBird.
 func (c *Config) validateBGP() []error {
 	var errs []error
-	evpn := c.BGP.EVPN != nil && defaults.GetOrDefault(c.BGP.EVPN.Enabled, false)
+	evpn := c.UsesEVPN()
 	if evpn && !c.UsesNetbird() {
 		errs = append(errs, errors.New("bgp.evpn: enabled needs transport.netbird.enabled"))
 	}
@@ -352,6 +352,7 @@ func (c *Config) validateBGP() []error {
 	for i, p := range c.BGP.Peers {
 		errs = append(errs, p.validate(i, evpn)...)
 	}
+	errs = append(errs, c.validateUpstreams()...)
 
 	return errs
 }

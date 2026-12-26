@@ -470,6 +470,54 @@ Conventions:
         }
         {{- end }}
       ];
+      {{- with .UpstreamNetworks }}
+      upstreamNetworks = [
+        {{- range . }}
+        "{{ . }}"
+        {{- end }}
+      ];
+      {{- end }}
+      {{- with .Upstreams }}
+      upstreams = [
+        {{- range . }}
+        {
+          name = "{{ .Name }}";
+          remoteAs = {{ .ASN }};
+          iface = "{{ .InterfaceName }}";
+          addresses = [
+            {{- range .Addresses }}
+            "{{ . }}"
+            {{- end }}
+          ];
+          {{- with .EnforceFirstAS }}
+          enforceFirstAs = {{ . }};
+          {{- end }}
+          {{- with .LocalPref }}
+          localPref = {{ . }};
+          {{- end }}
+          {{- with .Prepend }}
+          prepend = {{ . }};
+          {{- end }}
+          {{- with .GRE }}
+          gre = {
+            remote = "{{ .RemoteIP }}";
+            address = "{{ .TunnelIP }}";
+            linkLocal = "{{ .LinkLocalIP }}";
+            {{- with .Type }}
+            type = "{{ . }}";
+            {{- end }}
+            {{- with .Key }}
+            key = {{ . }};
+            {{- end }}
+            {{- with .MTU }}
+            mtu = {{ . }};
+            {{- end }}
+          };
+          {{- end }}
+        }
+        {{- end }}
+      ];
+      {{- end }}
     };
     {{- end }}
   };

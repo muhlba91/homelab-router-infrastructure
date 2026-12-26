@@ -11,6 +11,11 @@
 #   Leaked IPv4 routes get the LAN address as source (SRC4): their device has no address
 #   of the default VRF. IPv6 cannot (the kernel takes the source only from the route's
 #   device), so the router's own IPv6 traffic to other sites needs one (e.g. ping -I).
+# * Reflectors: the hub and the sites with evpn.reflector (dynamic neighbors: SITES). They only
+#   pass on routes; the traffic between the sites is direct.
+# * Upstreams (upstreams.nix): only their default route is accepted, and only the VRF uses it
+#   (NO-UPSTREAM, MESH-OUT6). There it wins over the hub's; the other sites see it with a lower
+#   preference than the hub's (MESH-ADV6), as their last resort.
 # * Transit (peer.transit): accepted routes get a marker (large community ASN:0:1) and pass
 #   MESH-OUT to the other sites. All other inbound maps and MESH-OUT remove the marker, and
 #   routes from the VRF are never leaked back, so nothing learned through the hub returns.
@@ -51,7 +56,21 @@ let
     ) prefixes;
   ev = cfg.evpn;
   inherit (bgp) peers;
+  # The EVPN neighbors we connect to: the hub and the other reflectors.
+  evpnPeers = [
+    {
+      name = "hub";
+      address = ev.hubVtep;
+    }
+  ]
+  ++ ev.reflectors;
   inherit (d) anyBfd;
+  inherit (bgp) upstreams;
+  hasUpstreams = upstreams != [ ];
+  upstreamMarker = "${toString bgp.asn}:0:2";
+  # Above the hub's default route (100) in the VRF, below it for the other sites.
+  ownExitPref = 1000;
+  lastResortPref = 10;
   # Prefixes every line of `s` (an empty `s` gives the bare indentation) with `n` spaces.
   indent =
     n: s: lib.concatMapStringsSep "\n" (l: lib.fixedWidthString n " " "" + l) (lib.splitString "\n" s);
@@ -103,8 +122,77 @@ let
           "import vrf route-map PEER-IN${f.sfx}"
         ])
       ))
+      (indent 2 (lib.optionalString (f.sfx == "6" && hasUpstreams) upstreamAf))
       " exit-address-family"
     ];
+  # Upstreams: the sessions, their part of the IPv6 address family and their maps.
+  upstreamNeighbors = lib.concatMap (
+    u:
+    lib.concatMap (
+      a:
+      [
+        "neighbor ${a} remote-as ${toString u.remoteAs}"
+        "neighbor ${a} description ${u.name}"
+        "neighbor ${a} timers 10 30"
+        "neighbor ${a} timers connect 10"
+      ]
+      ++ lib.optional (!u.enforceFirstAs) "no neighbor ${a} enforce-first-as"
+    ) u.addresses
+  ) upstreams;
+  upstreamAf = lines (
+    map (n: "network ${n}") bgp.upstreamNetworks
+    ++ [ "table-map NO-UPSTREAM" ]
+    ++ lib.concatMap (
+      u:
+      lib.concatMap (a: [
+        "neighbor ${a} activate"
+        "neighbor ${a} route-map UPSTREAM-IN-${u.name} in"
+        "neighbor ${a} route-map UPSTREAM-OUT-${u.name} out"
+        "neighbor ${a} maximum-prefix 10"
+      ]) u.addresses
+    ) upstreams
+  );
+  upstreamMaps = lib.optionalString hasUpstreams (
+    "\n"
+    + lines (
+      [
+        "ipv6 prefix-list DEFAULT6 seq 10 permit ::/0"
+        (plist "ipv6 prefix-list" "PUBLIC6" 0 "permit" null bgp.upstreamNetworks)
+        "bgp large-community-list standard UPSTREAM seq 5 permit ${upstreamMarker}"
+      ]
+      ++ map (u: ''
+        route-map UPSTREAM-IN-${u.name} permit 10
+         match ipv6 address prefix-list DEFAULT6
+         set local-preference ${toString u.localPref}
+         set large-community ${upstreamMarker}
+        exit
+        route-map UPSTREAM-OUT-${u.name} permit 10
+         match ipv6 address prefix-list PUBLIC6${
+           lib.optionalString (
+             u.prepend > 0
+           ) "\n set as-path prepend ${lib.concatStringsSep " " (lib.replicate u.prepend (toString bgp.asn))}"
+         }
+        exit'') upstreams
+      ++ [
+        ''
+          route-map NO-UPSTREAM deny 10
+           match large-community UPSTREAM
+          exit
+          route-map NO-UPSTREAM permit 20
+          exit
+          route-map MESH-OUT6 permit 5
+           match large-community UPSTREAM
+           set local-preference +${toString ownExitPref}
+          exit
+          route-map MESH-ADV6 permit 10
+           match large-community UPSTREAM
+           set local-preference ${toString lastResortPref}
+          exit
+          route-map MESH-ADV6 permit 20
+          exit''
+      ]
+    )
+  );
   marker = "${toString bgp.asn}:0:1";
   hasTransit = lib.any (p: p.transit) peers;
   # Removes the transit marker from a route (inbound from non-transit neighbors, into EVPN).
@@ -254,7 +342,7 @@ lib.mkIf bgp.enable {
     !
     ${lib.optionalString hasTransit "bgp large-community-list standard TRANSIT seq 5 permit ${marker}"}
     ${familyMaps families.v4}
-    ${familyMaps families.v6}${extraMaps}${siteMaps}
+    ${familyMaps families.v6}${extraMaps}${siteMaps}${upstreamMaps}
     !
     ${lib.optionalString ev.enable ''
       route-map SRC4 permit 10
@@ -287,14 +375,28 @@ lib.mkIf bgp.enable {
           ]
           ++ lib.optional p.bfd "neighbor ${p.address} bfd"
         ) peers
+        ++ upstreamNeighbors
       )
     )}
-     ${lib.optionalString ev.enable ''
-       neighbor ${ev.hubVtep} remote-as internal
-        neighbor ${ev.hubVtep} description hub-evpn
-        neighbor ${ev.hubVtep} update-source ${cfg.transport.netbird.iface}
-        neighbor ${ev.hubVtep} timers 10 30
-        neighbor ${ev.hubVtep} timers connect 10''}
+     ${lib.optionalString ev.enable "${indent 1 (
+       lines (
+         lib.optionals ev.reflector [
+           "neighbor SITES peer-group"
+           "neighbor SITES remote-as internal"
+           "neighbor SITES description site-evpn"
+           "neighbor SITES timers 10 30"
+           "bgp listen range ${ev.underlay4} peer-group SITES"
+           "bgp listen limit 64"
+         ]
+         ++ lib.concatMap (p: [
+           "neighbor ${p.address} remote-as internal"
+           "neighbor ${p.address} description ${p.name}-evpn"
+           "neighbor ${p.address} update-source ${cfg.transport.netbird.iface}"
+           "neighbor ${p.address} timers 10 30"
+           "neighbor ${p.address} timers connect 10"
+         ]) evpnPeers
+       )
+     )}"}
      !
     ${afBlock families.v4}
      !
@@ -302,7 +404,16 @@ lib.mkIf bgp.enable {
      ${lib.optionalString ev.enable ''
        !
         address-family l2vpn evpn
-         neighbor ${ev.hubVtep} activate
+       ${indent 2 (
+         lines (
+           lib.optionals ev.reflector [
+             "neighbor SITES activate"
+             "neighbor SITES route-reflector-client"
+             "neighbor SITES maximum-prefix 1000"
+           ]
+           ++ map (p: "neighbor ${p.address} activate") evpnPeers
+         )
+       )}
          advertise-all-vni
         exit-address-family''}
     exit
@@ -323,7 +434,7 @@ lib.mkIf bgp.enable {
        !
        address-family l2vpn evpn
         advertise ipv4 unicast
-        advertise ipv6 unicast
+        advertise ipv6 unicast${lib.optionalString hasUpstreams " route-map MESH-ADV6"}
        exit-address-family
       exit''}
     ${lib.optionalString anyBfd "!\n    bfd\n    exit"}

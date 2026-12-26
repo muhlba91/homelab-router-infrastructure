@@ -132,6 +132,15 @@ The format is described in the [template](infrastructure/assets/templates/site.y
 > Values are rendered into Nix strings without escaping. A backslash must be doubled (e.g. the DNS filter rule
 > `/ads\\d+\\.example/`), and values must not contain `"` or `${` (nor `''` in the raw firewall rules).
 
+### Own Upstreams
+
+`bgp.upstreams` gives a site its own exit and entrance for the public prefixes (`additionalRoutableNetworks`); an entry has the format of the neighbor files of the core infrastructure stack.
+
+- Outgoing: only sources of the public prefixes use an upstream. All other traffic keeps the default route of the site's provider.
+- Order of the exits: the own upstreams (by `localPref`), the hub, another site's upstream. A dead upstream is replaced within 30 s.
+- Incoming: `upstreamNetworks` is announced, so traffic for other sites enters here too and is passed on. The site it belongs to filters it.
+- Senders from the trusted networks are dropped on an upstream: they are forged.
+
 ### SSH Keys
 
 The static public SSH keys of the `deploy` user (the same for every site) are defined as `*.pub` files in
@@ -251,6 +260,8 @@ when enabled. The source of truth is [firewall.nix](nix/modules/options/firewall
 | 51820 | UDP | any but the mesh | NetBird (WireGuard) underlay (with NetBird; the port is configurable; never sent into the mesh either) |
 | 179 | TCP | BGP neighbors | BGP (only from the configured neighbors) |
 | 3784, 4784 | UDP | BGP neighbors | BFD (only with a neighbor using it) |
+| 179 | TCP | NetBird overlay | BGP of the other sites (only on an EVPN reflector) |
+| - | GRE | upstream endpoints | Tunnels of the own upstreams (only with `bgp.upstreams`; inside them only BGP from the upstream) |
 | 4789 | UDP | NetBird overlay | VXLAN of the EVPN overlay (with EVPN; only from the overlay range on the NetBird interface) |
 | 546 | UDP | wan | DHCPv6 client replies (with DHCPv6 on the WAN) |
 

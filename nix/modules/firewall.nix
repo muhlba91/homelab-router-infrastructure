@@ -20,6 +20,14 @@ let
   notWan = lib.optionalString (!cfg.trusted.onWan) ''iifname != "${wanIf}" '';
 
   inherit (d) wanIf lanIf anyBfd;
+  # Own upstreams (upstreams.nix): the tunnel interfaces and the networks behind them.
+  hasUpstreams = d.upstreamIfs != [ ];
+  upstreamSet = nftSet (quote d.upstreamIfs);
+  publicSet = nftSet cfg.bgp.upstreamNetworks;
+  greRemotes = nftSet (map (u: u.gre.remote) (lib.filter (u: u.gre != null) cfg.bgp.upstreams));
+  upstreamBgp = lib.concatMapStringsSep "\n        " (
+    u: ''iifname "${u.iface}" ip6 saddr ${nftSet u.addresses} tcp dport 179 accept''
+  ) cfg.bgp.upstreams;
   wanNet = d.wanNet4;
   inherit (d) wanNet6;
   meshIfs = cfg.mesh.interfaces; # set by modules/evpn.nix
@@ -201,6 +209,13 @@ in
         iifname "${wanIf}" icmpv6 type echo-request meter icmp_echo6 { ip6 saddr limit rate over ${cfg.firewall.icmpEchoRate} } drop
         ip protocol icmp accept
         ip6 nexthdr icmpv6 accept
+        ${lib.optionalString hasUpstreams ''
+          # Upstreams: the tunnels, and on them only BGP (before the services: a source of
+          # trusted.v6 is forged there)
+          iifname "${wanIf}" ip saddr ${greRemotes} meta l4proto gre accept
+          ${upstreamBgp}
+          iifname ${upstreamSet} drop
+        ''}
 
         # Services (router.firewall.services)
         ${serviceRules}
@@ -222,8 +237,9 @@ in
         ${lib.optionalString anyBfd (peerRules true "udp dport { 3784, 4784 }" " # BFD")}
         ${lib.optionalString ev.enable ''
           # EVPN: VXLAN only through the overlay, from its range (with enforcePolicies NetBird's
-          # policies decide first). BGP to the hub is our outgoing session (the hub only listens).
+          # policies decide first). BGP to the hub is our outgoing session (the hub and the reflectors listen).
           iifname "${nb.iface}" ip saddr ${ev.underlay4} udp dport ${toString vxlanPort} accept
+          ${lib.optionalString ev.reflector ''iifname "${nb.iface}" ip saddr ${ev.underlay4} tcp dport 179 accept # reflector: BGP of the sites''}
         ''}
         ${siteRules "extraInputRules"}
         ${logDrop "in"}
@@ -257,6 +273,19 @@ in
         # cluster's addresses). That host answers the client directly (same L2), so the router
         # sees one direction only and conntrack would drop the client's ACKs as invalid.
         iifname "${lanIf}" oifname "${lanIf}" accept
+        ${lib.optionalString hasUpstreams ''
+          # Upstreams: only the public networks, and no forged senders
+          iifname ${upstreamSet} meta nfproto ipv4 drop
+          iifname ${upstreamSet} ip6 saddr @trusted6 drop
+          iifname ${upstreamSet} ip6 daddr != ${publicSet} drop
+          oifname ${upstreamSet} meta nfproto ipv4 drop
+          oifname ${upstreamSet} ip6 saddr != ${publicSet} drop
+          oifname ${upstreamSet} tcp flags syn tcp option maxseg size set rt mtu
+          # Traffic of other sites passes without connection tracking (its other direction may
+          # take another way); the site it belongs to filters it.
+          iifname ${upstreamSet} oifname ${meshSet} accept
+          iifname ${meshSet} oifname ${upstreamSet} accept
+        ''}
         ct state vmap { established : accept, related : accept, invalid : drop }
         ip protocol icmp accept
         ip6 nexthdr icmpv6 accept

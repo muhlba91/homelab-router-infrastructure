@@ -1,4 +1,5 @@
-# `router-health` (./router health, after every deploy): BGP established, no failed unit, a pending
+# `router-health` (./router health, after every deploy): BGP established (of the EVPN reflectors one
+# is enough; a missing one, like a missing upstream, is a warning), no failed unit, a pending
 # reboot is a warning; on server-zfs the pool `rpool` over 75% full or not ONLINE is a warning,
 # an unreadable one a failure. Exits 1 on a failure.
 {
@@ -10,6 +11,9 @@
 }:
 let
   bgp = config.services.frr.bgpd.enable;
+  ev = config.router.evpn;
+  upstreams = lib.concatMap (u: u.addresses) config.router.bgp.upstreams;
+  reflectors = lib.optionals ev.enable ([ ev.hubVtep ] ++ map (r: r.address) ev.reflectors);
   # Appended to `rc=0`, so that the script of sites without the pool is unchanged.
   poolCheck = lib.optionalString (config.router.hardware.profile == "server-zfs") (
     let
@@ -41,7 +45,13 @@ in
             [ -n "$total" ] && [ "$up" = "$total" ] && break
             sleep 5
           done
-          if [ -n "$total" ] && [ "$up" = "$total" ]; then echo "ok   bgp: $up/$total established"; else echo "FAIL bgp: ''${up:-?}/''${total:-?} established"; rc=1; fi
+          if [ -n "$total" ] && [ "$up" = "$total" ]; then echo "ok   bgp: $up/$total established"
+          ${lib.optionalString (lib.length reflectors > 1 || upstreams != [ ]) ''
+            elif [ -n "$total" ] && vtysh -c "show bgp summary json" 2>/dev/null | jq -e --argjson r ${lib.escapeShellArg (builtins.toJSON reflectors)} --argjson u ${lib.escapeShellArg (builtins.toJSON upstreams)} '
+              [.[] | .peers? // {} | to_entries[] | {key, up: (.value.state == "Established")}]
+              | all(.[] | select(IN(.key; $r[], $u[]) | not); .up) and any(.[] | select(IN(.key; $r[])); .up)' >/dev/null; then
+              echo "warn bgp: $up/$total established (a reflector or upstream is missing)"''}
+          else echo "FAIL bgp: ''${up:-?}/''${total:-?} established"; rc=1; fi
         ''}
         failed=$(systemctl --failed --no-legend --plain)
         if [ -z "$failed" ]; then echo "ok   failed units: 0"; else echo "$failed"; echo "FAIL failed units"; rc=1; fi

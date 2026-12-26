@@ -55,6 +55,57 @@ let
       transit = bool false "Pass the routes accepted from this neighbor on to the other sites through EVPN (e.g. a k8s cluster with changing prefixes). Needs inPolicy `strict` and router.evpn. Never for a neighbor that is itself a site (a loop).";
     };
   };
+
+  upstream = types.submodule {
+    options = {
+      name = mkOption {
+        type = types.strMatching "[a-z0-9-]+";
+        description = "Name of the upstream (unique; part of its route maps).";
+      };
+      addresses = mkOption {
+        type = types.nonEmptyListOf ip6;
+        description = "BGP neighbor addresses on the tunnel.";
+      };
+      remoteAs = mkOption {
+        type = types.ints.positive;
+        description = "AS number of the upstream.";
+      };
+      iface = mkOption {
+        type = types.strMatching "gre-[a-z0-9-]{1,11}";
+        description = "Interface of the tunnel; without `gre`, the tunnel of another upstream.";
+      };
+      localPref =
+        typedD (types.ints.between 1 1000) 100
+          "Preference of its default route among the own upstreams (the highest is used). Every own upstream is preferred over the hub.";
+      prepend =
+        typedD (types.ints.between 0 10) 0
+          "Times the own ASN is prepended to the announced networks (less incoming traffic).";
+      enforceFirstAs = bool true "Reject paths that do not start with the ASN of the upstream; off for route servers.";
+      gre = mkOption {
+        type = types.nullOr (
+          types.submodule {
+            options = {
+              remote = typed ip4 "Tunnel endpoint of the upstream.";
+              address = typed cidr6 "Address on the tunnel.";
+              linkLocal = typed cidr6 "Link-local address on the tunnel.";
+              type = mkOption {
+                type = types.enum [
+                  "gre"
+                  "gretap"
+                ];
+                default = "gre";
+                description = "Kind of the tunnel: `gre` (layer 3) or `gretap` (layer 2, e.g. an exchange).";
+              };
+              key = nullable types.ints.positive "GRE key; null = none.";
+              mtu = typedD (types.ints.between 1280 1476) 1472 "MTU of the tunnel in bytes.";
+            };
+          }
+        );
+        default = null;
+        description = "The GRE tunnel over the WAN's IPv4; null = the tunnel of another upstream (`iface`).";
+      };
+    };
+  };
 in
 {
   options.router = {
@@ -81,6 +132,19 @@ in
         default = [ ];
         description = "BGP neighbors.";
       };
+      upstreams = mkOption {
+        type = types.listOf upstream;
+        default = [ ];
+        description = ''
+          Own upstreams of the site (modules/upstreams.nix): they get upstreamNetworks announced
+          and give a default route. Only sources of the public prefixes use it, before the hub's
+          (evpn.egress); all other traffic keeps the default route of the site's provider.
+          Without a working upstream, the hub is the exit again.
+        '';
+      };
+      upstreamNetworks =
+        typedD (types.listOf cidr6) [ ]
+          "Networks announced to the upstreams (e.g. the /48 of all sites).";
     };
 
     transport.netbird = {
@@ -102,9 +166,23 @@ in
     evpn = {
       enable = bool false ''
         EVPN/L3VNI over the NetBird underlay (needs transport.netbird): VRF + VXLAN + iBGP
-        to the hub, which reflects the routes between the sites (modules/evpn.nix, bgp.nix).
+        to the hub (and to further reflectors), which reflects the routes between the sites
+        (modules/evpn.nix, bgp.nix).
       '';
-      hubVtep = typed ip4 "The hub's NetBird overlay IPv4 (its VTEP and our only EVPN neighbor).";
+      hubVtep = typed ip4 "The hub's NetBird overlay IPv4 (its VTEP and an EVPN neighbor).";
+      reflectors = mkOption {
+        type = types.listOf (
+          types.submodule {
+            options = {
+              name = str "Name of the site (part of the neighbor's description).";
+              address = typed ip4 "NetBird overlay IPv4 of the router.";
+            };
+          }
+        );
+        default = [ ];
+        description = "The other site routers that reflect the routes between the sites (their evpn.reflector), next to the hub: without the hub, the sites still reach each other.";
+      };
+      reflector = bool false "Reflect the routes between the sites too, next to the hub: accept EVPN sessions from the NetBird range.";
       underlay4 =
         typedD cidr4 "10.253.0.0/16"
           "NetBird IPv4 network range: VXLAN accepted from it, never learned through the overlay.";

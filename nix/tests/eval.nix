@@ -766,6 +766,88 @@ lib.runTests {
         noPublic = false;
       };
     };
+  # A reflector accepts the sessions of the sites; the other sites connect to it next to the hub.
+  testEvpnReflector =
+    let
+      frr = s: s.config.services.frr.config;
+      reflector = with' home { router.evpn.reflector = true; };
+      client = with' spoke {
+        router.evpn.reflectors = [
+          {
+            name = "fixture-home";
+            address = "10.253.0.2";
+          }
+        ];
+      };
+      accepts = ''iifname "wt0" ip saddr 10.253.0.0/16 tcp dport 179 accept'';
+      missing = "a reflector or upstream is missing";
+    in
+    {
+      expr = {
+        listens = has "bgp listen range 10.253.0.0/16 peer-group SITES" (frr reflector);
+        reflects = has "neighbor SITES route-reflector-client" (frr reflector);
+        reachable = has accepts (rules reflector);
+        connects = map (a: has "neighbor ${a} activate" (frr client)) [
+          "10.253.0.1"
+          "10.253.0.2"
+        ];
+        clientListens = has "bgp listen" (frr client) || has accepts (rules client);
+        health = map (s: has missing (healthScript s)) [
+          client
+          spoke
+        ];
+      };
+      expected = {
+        listens = true;
+        reflects = true;
+        reachable = true;
+        connects = [
+          true
+          true
+        ];
+        clientListens = false;
+        health = [
+          true
+          false
+        ];
+      };
+    };
+  # Own upstreams: only the VRF uses their default route, the forged senders are dropped, and the
+  # incomplete configurations fail.
+  testUpstreams =
+    let
+      f = server.config.services.frr.config;
+      r = rules server;
+      change = c: fails server { router = c; };
+    in
+    {
+      expr = {
+        mainKeepsProvider = has "table-map NO-UPSTREAM" f;
+        lastResort = has "advertise ipv6 unicast route-map MESH-ADV6" f;
+        prepend = has "set as-path prepend 64500 64500 64500\n" f;
+        forged = has ''iifname { "gre-a", "gre-ix" } ip6 saddr @trusted6 drop'' r;
+        onlyPublic = has ''oifname { "gre-a", "gre-ix" } ip6 saddr != { 2001:db8:7300::/48 } drop'' r;
+        others = map (s: has "UPSTREAM" (s.config.services.frr.config + rules s)) [
+          home
+          spoke
+        ];
+        noEgress = change { evpn.egress.enable = lib.mkForce false; };
+        noNetworks = change { bgp.upstreamNetworks = lib.mkForce [ ]; };
+      };
+      expected = {
+        mainKeepsProvider = true;
+        lastResort = true;
+        prepend = true;
+        forged = true;
+        onlyPublic = true;
+        others = [
+          false
+          false
+        ];
+        noEgress = true;
+        noNetworks = true;
+      };
+    };
   testEvpnRecovery = {
     expr =
       let

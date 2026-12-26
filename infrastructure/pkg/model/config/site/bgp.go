@@ -8,6 +8,10 @@ type BGPConfig struct {
 	ASN int `yaml:"asn"`
 	// Peers is a list of BGP peers for the site.
 	Peers []*BGPPeerConfig `yaml:"peers,omitempty"`
+	// Upstreams is the list of the site's own upstreams; only the additional routable networks use them.
+	Upstreams []*UpstreamConfig `yaml:"upstreams,omitempty"`
+	// UpstreamNetworks is the list of networks announced to the upstreams.
+	UpstreamNetworks []string `yaml:"upstreamNetworks,omitempty"`
 	// EVPN is the EVPN configuration for the site.
 	EVPN *EVPNConfig `yaml:"evpn,omitempty"`
 }
