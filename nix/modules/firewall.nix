@@ -1,4 +1,5 @@
-# Firewall (nftables). Zones: lan, wan, mesh (routed in from other sites: the EVPN devices)
+# Firewall (nftables). Zones: lan, wan, mesh (the EVPN devices: other sites, but also the
+# internet, which reaches the public prefixes through the hub)
 # and trusted (sources in trusted.v4/v6; on the WAN only with trusted.onWan). Contents:
 # services on the router (defaults below), rules generated from the features, port
 # forwards, the announced WAN nets, reply-to on the WAN, NAT44/NAT66 and the drop log.
@@ -157,7 +158,7 @@ in
   # disables one in its vars.
   router.firewall.services = {
     dhcp = service "udp" [ 67 547 ] [ "lan" ]; # Kea (v4 + v6)
-    dns = service "both" [ config.services.adguardhome.settings.dns.port ] [ "lan" "mesh" "trusted" ];
+    dns = service "both" [ config.services.adguardhome.settings.dns.port ] [ "lan" "trusted" ]; # not mesh: an open resolver
     dns-ui =
       service "tcp"
         [

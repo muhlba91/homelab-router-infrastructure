@@ -273,7 +273,6 @@ lib.runTests {
       dhcp = [ "lan" ];
       dns = [
         "lan"
-        "mesh"
         "trusted"
       ];
       dns-ui = [

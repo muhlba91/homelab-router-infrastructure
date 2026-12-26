@@ -229,7 +229,7 @@ when enabled. The source of truth is [firewall.nix](nix/modules/options/firewall
 | Port | Protocol | From | Function |
 | --- | --- | --- | --- |
 | 22 | TCP | lan, trusted (wan: per site, set on the servers) | SSH (keys only) |
-| 53 | TCP, UDP | lan, mesh, trusted | DNS (AdGuard Home) |
+| 53 | TCP, UDP | lan, trusted | DNS (AdGuard Home) |
 | 67, 547 | UDP | lan | DHCPv4, DHCPv6 (Kea) |
 | 123 | UDP | lan | NTP (chrony) |
 | 3000 | TCP | lan, trusted | AdGuard Home web interface and API |

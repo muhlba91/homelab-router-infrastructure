@@ -73,7 +73,7 @@ let
             "wan"
           ]
         );
-        description = "Who may connect: `lan` (the LAN interface), `mesh` (routed in from other sites, EVPN), `trusted` (sources in trusted.v4/v6; on the WAN only with trusted.onWan), `wan` (everyone on the WAN interface, i.e. the internet).";
+        description = "Who may connect: `lan` (the LAN interface), `mesh` (everyone routed in through the EVPN: other sites, but also the internet towards publicV6), `trusted` (sources in trusted.v4/v6; on the WAN only with trusted.onWan), `wan` (everyone on the WAN interface, i.e. the internet).";
       };
     };
   };
@@ -109,8 +109,8 @@ in
         description = ''
           Services on the router (input chain). The input policy is drop, so only these (plus
           the rules generated from the features) are reachable; a service accepts every client
-          of its `from` zones. Defaults: `dhcp`, `ntp` (lan), `dns` (lan, mesh, trusted),
-          `dns-ui`, `ssh` (lan, trusted); `metrics` (lan, trusted) comes from the monitoring
+          of its `from` zones. Defaults: `dhcp`, `ntp` (lan), `dns`, `dns-ui`,
+          `ssh` (lan, trusted); `metrics` (lan, trusted) comes from the monitoring
           module when Prometheus exporters are enabled and `nut` (lan) from the UPS module.
           A site overrides single fields (`services.ssh.from = [ "lan" ];`), disables one
           (`enable = false`) or adds its own. Rules for NetBird, BGP, VXLAN and the DHCPv6
