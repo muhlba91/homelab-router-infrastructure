@@ -19,6 +19,13 @@ Kea DHCPv6 can start without its socket on 547 and then runs without answering a
   TCP 179.
 - `Idle`: the peer reset the session. See the reset reason in `show bgp neighbors <peer>`.
 
+## `./router health` warns that a reflector or upstream is missing
+
+`show bgp summary` names the session.
+
+- A reflector: check that its router is deployed and connected in NetBird.
+- An upstream: ping its neighbor address. No answer means the tunnel is down: check `remoteIp` and `key` (a changed tunnel needs a reboot).
+
 ## Two clients get the same DHCPv6 DUID
 
 A cloned VM keeps its machine-id. Reset it (`sudo rm /etc/machine-id && sudo systemd-machine-id-setup`) and reboot, or

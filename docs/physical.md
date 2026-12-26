@@ -47,6 +47,8 @@ disabled deletes its keys) and leave `deploy.automated` off until the swap (CI w
 The installed system has no console login (SSH keys only), and its WAN waits for the site's real uplink: on the bench
 it is reachable only through its LAN port.
 
+After a reinstall of a reflector (`bgp.evpn.reflector`), remove the router's old NetBird peer: two peers with its name stop `pulumi up`.
+
 ## Swap
 
 Power off the old router and the new one, move the WAN and LAN cables (and a UPS's USB cable) to the router's WAN and

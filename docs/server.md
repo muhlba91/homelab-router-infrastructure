@@ -65,6 +65,8 @@ old system).
 4. If the installer's address differs after the kexec (a DHCP client id that the provider does not know), run the
    command again with the new address.
 
+After a reinstall of a reflector (`bgp.evpn.reflector`), remove the router's old NetBird peer: two peers with its name stop `pulumi up`.
+
 Then [validation.md](validation.md) sections 1-8.
 
 ## Disks

@@ -137,17 +137,21 @@ The format is described in the [template](infrastructure/assets/templates/site.y
 The hub reflects the routes between the sites. `bgp.evpn.reflector: true` makes a site's router do it too, so that the sites reach each other while the hub is down.
 
 - The router's address is looked up in NetBird by the site's name on every run.
-- A new site can have the flag from the start: it is left out with a warning until it is enrolled, and the next run adds it to the other routers.
+- A new site can have the flag from the start: it is left out with a warning until it is enrolled. Then run `pulumi up` again and deploy the other routers (CI deploys the automated ones).
 - Two peers with the same name, or a NetBird that does not answer, stop the run; the routers keep their configuration. After a reinstall, remove the router's old peer and run again.
 
 ### Own Upstreams
 
 `bgp.upstreams` gives a site its own exit and entrance for the public prefixes (`additionalRoutableNetworks`); an entry has the format of the neighbor files of the core infrastructure stack.
+It needs `bgp.evpn.egress.enabled` and `bgp.upstreamNetworks`, which must contain the public prefixes of the site and lie inside `network.trustedNetworks.v6`.
 
-- Outgoing: only sources of the public prefixes use an upstream. All other traffic keeps the default route of the site's provider.
-- Order of the exits: the own upstreams (by `localPref`), the hub, another site's upstream. A dead upstream is replaced within 30 s.
+- The upstream must send an IPv6 default route; everything else from it is ignored.
+- Outgoing: only the egress sources (`bgp.evpn.egress.sources`, by default the public prefixes) use an upstream. All other traffic keeps the default route of the site's provider.
+- Order of the exits: the own upstreams (by `localPref`), the hub, another site's upstream. A dead upstream is replaced within 60 s.
 - Incoming: `upstreamNetworks` is announced, so traffic for other sites enters here too and is passed on. The site it belongs to filters it.
 - Senders from the trusted networks are dropped on an upstream: they are forged.
+- A changed or removed tunnel needs a reboot by hand: networkd keeps existing tunnels, and `autoReboot` does not notice it. A removed one is blocked until then.
+- With several upstreams, the default route this site offers to the other sites can still use a dead one until FRR has [this fix](https://github.com/FRRouting/frr/pull/23606).
 
 ### SSH Keys
 
@@ -236,16 +240,23 @@ cd ../nix && OUTPUTS=/tmp/render/outputs ./router check
 
 ## Router Ports
 
-The ports a router accepts connections on. Everything else is dropped. Sources are zones: `lan` (the site's LAN), `mesh`
-(routed in through the EVPN overlay: the other sites, but also the internet towards the public prefixes), `trusted` (the
-trusted networks of the site file; on the WAN only if allowed there) and `wan`.
+The ports a router accepts connections on.
+Everything else is dropped.
+Sources are zones:
 
-From the mesh only the trusted networks reach the LAN. A port of a LAN host is opened to the internet per address, also
-for an address of the site's public prefix (`firewall.extraForwardRules`):
+- `lan`: the site's LAN
+- `mesh`: routed in through the EVPN overlay (the other sites, but also the internet towards the public prefixes)
+- `trusted`: the trusted networks of the site file; on the WAN only if allowed there
+- `wan`: the WAN
+
+By default only the trusted networks can connect from the mesh to the LAN: the private networks and the public prefixes of all sites (ICMP and ICMPv6 pass from everyone).
+The hub has to drop forged senders of these networks.
+A port of a LAN host with a public address (also one of the site's public prefix) is opened to the internet in `extraForwardRules`:
 
 ```yaml
-extraForwardRules: |
-  ip6 daddr 2001:db8:7200:e1::1 tcp dport { 80, 443 } accept
+firewall:
+  extraForwardRules: |
+    ip6 daddr 2001:db8:7200:e1::1 tcp dport { 80, 443 } accept
 ```
 
 The services of a site can be overridden in its site file (`firewall.services`); optional features open their ports only
@@ -269,11 +280,12 @@ when enabled. The source of truth is [firewall.nix](nix/modules/options/firewall
 | 179 | TCP | BGP neighbors | BGP (only from the configured neighbors) |
 | 3784, 4784 | UDP | BGP neighbors | BFD (only with a neighbor using it) |
 | 179 | TCP | NetBird overlay | BGP of the other sites (only on an EVPN reflector) |
-| - | GRE | upstream endpoints | Tunnels of the own upstreams (only with `bgp.upstreams`; inside them only BGP from the upstream) |
+| - | GRE | upstream endpoints | Tunnels of the own upstreams (only with `bgp.upstreams`; inside them only BGP from the upstream and ICMPv6) |
 | 4789 | UDP | NetBird overlay | VXLAN of the EVPN overlay (with EVPN; only from the overlay range on the NetBird interface) |
 | 546 | UDP | wan | DHCPv6 client replies (with DHCPv6 on the WAN) |
 
-ICMP and ICMPv6 are accepted from everywhere; echo requests from the WAN are limited per source (`firewall.icmpEchoRate`).
+ICMP and ICMPv6 are accepted from everywhere (on own upstreams only ICMPv6).
+Echo requests from the WAN and from own upstreams are limited per source (`firewall.icmpEchoRate`).
 
 Outgoing only (no port opened): logs to the central Vector (`observability.logging.vector`), CrowdSec's hub and
 community blocklist, NetBird's management service.

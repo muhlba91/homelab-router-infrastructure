@@ -27,5 +27,5 @@ firewall:
 
 - Remove `firewall.extraForwardRules` rules that accepted the old public destinations: forwards.v6 opens what is needed.
 - BGP neighbors with an address in the old prefix (a cluster on the LAN) move to their new ULA address.
-- Announce the ULA through the mesh only if other sites must reach it (`additionalRoutableNetworks`).
+- The ULA LAN is announced through the mesh automatically (`public: false`): do not add it to `additionalRoutableNetworks`, which is for public prefixes.
 - Check afterwards: [validation.md](validation.md) sections 4 to 6, and a connection from the internet to each forward.

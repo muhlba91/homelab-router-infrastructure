@@ -10,7 +10,7 @@ address of another site), `<PUBLIC_IP>`, `<management address>` (the site's `mgm
 ./router health <site>
 ```
 
-`ok bgp: n/n established`, `ok failed units: 0`, no pending-reboot warning.
+`ok bgp: n/n established` (`warn bgp:` means that a reflector or upstream is missing), `ok failed units: 0`, no pending-reboot warning.
 
 ## 2. NetBird (sites with NetBird)
 
@@ -29,8 +29,8 @@ reach the router (firewall or NAT in front of it).
 ./router ssh <site> "ip -4 route show proto bgp | grep -vc 'src <LAN_V4>'; ip -6 route show proto bgp | wc -l; ip nexthop"
 ```
 
-- `hub-evpn` established, prefixes received (the other sites).
-- Self-originated: exactly the site's own prefixes (LAN, announced WAN nets, public prefixes, loopbacks).
+- `hub-evpn` and the `<site>-evpn` of every reflector established, prefixes received (the other sites).
+- Self-originated: only the site's own prefixes (LAN, announced WAN nets, public prefixes, loopbacks), the ones its transit neighbors announce, and `::/0` while an own upstream is up.
 - `0` IPv4 routes without the LAN address as source, more than `0` IPv6 routes, no nexthop objects.
 
 ### Egress (sites with `evpn.egress`)
@@ -52,23 +52,24 @@ reach the router (firewall or NAT in front of it).
 ```
 
 - Every upstream is established.
-- The first default route is the provider's, the second one points to a `gre-` interface.
+- The first command shows the default route of the provider, the second one a route through a `gre-` interface.
 
 ## 4. Traffic from the router
 
 ```bash
 ./router ssh <site> "ping -c2 <REMOTE>; ping -c2 1.1.1.1"
+./router ssh <site> "ping -c2 -I <LAN_V6> <REMOTE_V6>"
 ./router ssh <site> "dig +short @127.0.0.1 nixos.org; dig +short @127.0.0.1 <host>.<other site's domain>"
 ```
 
-Both pings answer; both names resolve (the second through a conditional forward). The AdGuard UI needs a login:
+The pings answer (IPv6 to another site needs the router's LAN address as source); both names resolve (the second through a conditional forward). The AdGuard UI needs a login:
 `curl -s -o /dev/null -w '%{http_code}' http://<LAN_V4>:3000/control/status` answers `401`.
 
 ## 5. From outside the site
 
 - From another site: `ping <LAN_V4>`; LAN hosts answer as well.
 - An announced WAN net (`network.wan.v4.announce`): its gateway answers from another site, e.g. `ssh root@<gateway>`.
-- From the internet: only the site's forwards answer (`nc -vz <PUBLIC_IP> <port>`), everything else times out.
+- From the internet: only what the site opens answers (`nc -vz <PUBLIC_IP> <port>`: forwards, `extraForwardRules`, services open to `wan`), everything else times out.
 
 ## 6. LAN clients (sites with clients)
 

@@ -121,6 +121,8 @@ qm set "$ROUTER_VMID" --net0 "virtio=${WAN_MAC},bridge=vmbr1,queues=2" --net1 "v
 
 ## First install
 
+After a reinstall of a reflector (`bgp.evpn.reflector`), remove the router's old NetBird peer: two peers with its name stop `pulumi up`.
+
 `./router install` (from `nix/` on the workstation) needs plain SSH to the installer: port 22 of the public IP is
 forwarded to it during the install. New connections to the host's own SSH fail meanwhile: keep a session open or use
 the web UI (8006).
