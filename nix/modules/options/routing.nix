@@ -140,7 +140,8 @@ in
           while, and does not recover by itself. A check runs every minute and restarts the
           client only when the BGP session to the hub has not been Established for `after`
           minutes and the hub's overlay address does not answer a ping (so a healthy tunnel
-          is never touched), at most once per `cooldown` minutes.
+          is never touched), only while the NetBird server answers (a restarted client needs
+          it, and the tunnels to the other sites would be lost too), at most once per `cooldown` minutes.
         '';
         after =
           typedD types.ints.positive 5
