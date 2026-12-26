@@ -1,6 +1,11 @@
 # Own upstreams of the site: the GRE tunnels and the exit for sources of the public prefixes.
 # BGP: bgp.nix, the default route stays in the mesh table. Firewall: firewall.nix.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  rlib,
+  ...
+}:
 let
   cfg = config.router;
   inherit (cfg) wan;
@@ -20,12 +25,30 @@ lib.mkIf (cfg.bgp.enable && upstreams != [ ]) {
       message = "router.bgp.upstreams needs router.bgp.upstreamNetworks (nothing would be announced)";
     }
     {
+      assertion = lib.all (p: lib.any (n: rlib.within6 n p.prefix) cfg.bgp.upstreamNetworks) cfg.publicV6;
+      message = "router.bgp.upstreamNetworks must contain every prefix of router.publicV6 (the firewall would drop its traffic to the upstreams)";
+    }
+    {
+      assertion = lib.all (n: lib.any (t: rlib.within6 t n) cfg.trusted.v6) cfg.bgp.upstreamNetworks;
+      message = "router.bgp.upstreamNetworks must lie inside router.trusted.v6 (forged senders are recognized by it)";
+    }
+    {
       assertion = lib.allUnique tunnelNames;
       message = "router.bgp.upstreams: two tunnels have the same iface";
     }
     {
       assertion = lib.all (u: lib.elem u.iface tunnelNames) upstreams;
       message = "router.bgp.upstreams: an upstream without gre needs the iface of another one's tunnel";
+    }
+    {
+      assertion = lib.allUnique (map (u: "${u.gre.remote} ${toString u.gre.key}") tunnels);
+      message = "router.bgp.upstreams: two tunnels to the same remote need different keys";
+    }
+    {
+      assertion = lib.allUnique (
+        lib.concatMap (u: u.addresses) upstreams ++ map (p: p.address) cfg.bgp.peers
+      );
+      message = "router.bgp: two neighbors have the same address";
     }
     {
       assertion = lib.allUnique (map (u: u.name) upstreams);

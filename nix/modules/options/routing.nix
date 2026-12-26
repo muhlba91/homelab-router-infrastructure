@@ -45,7 +45,7 @@ let
       inPolicy = mkOption {
         type = policy;
         default = "strict";
-        description = "Routes accepted from this neighbor. `strict`: only router.bgp.accept4/accept6 (any length), never our own originated prefixes back, except parts of the site's publicV6 from a neighbor on the LAN (`iface`); `allow-all`: everything; `deny-all`: nothing.";
+        description = "Routes accepted from this neighbor. `strict`: only router.bgp.accept4/accept6 (any length), never our own originated prefixes or parts of them. From a neighbor on the LAN (`iface`) parts of the site's publicV6 are accepted, and no other public IPv6 range; `allow-all`: everything; `deny-all`: nothing.";
       };
       outPolicy = mkOption {
         type = policy;
@@ -137,8 +137,8 @@ in
         default = [ ];
         description = ''
           Own upstreams of the site (modules/upstreams.nix): they get upstreamNetworks announced
-          and give a default route. Only sources of the public prefixes use it, before the hub's
-          (evpn.egress); all other traffic keeps the default route of the site's provider.
+          and give a default route. Only the egress sources use it, before the hub's
+          (evpn.egress.sources); all other traffic keeps the default route of the site's provider.
           Without a working upstream, the hub is the exit again.
         '';
       };
@@ -185,7 +185,7 @@ in
       reflector = bool false "Reflect the routes between the sites too, next to the hub: accept EVPN sessions from the NetBird range.";
       underlay4 =
         typedD cidr4 "10.253.0.0/16"
-          "NetBird IPv4 network range: VXLAN accepted from it, never learned through the overlay.";
+          "NetBird IPv4 network range: VXLAN (and on a reflector BGP) accepted from it, never learned through the overlay.";
       vrf = strD "mesh" "VRF that carries the L3VNI (the LAN stays in the default VRF; routes are leaked).";
       vni =
         typedD (types.ints.between 1 16777215) 50001
@@ -199,9 +199,9 @@ in
       };
       egress = {
         enable = bool false ''
-          Internet egress of exposed services through the hub (the hub must originate a default route into the mesh): the
+          Internet egress of exposed services through an own upstream or the hub (which must originate a default route into the mesh): the
           provider of the site drops sources of the public prefixes, so their packets use the
-          default route of the mesh table (originated by the hub) unless a more specific route
+          default route of the mesh table unless a more specific route
           exists. Everything else keeps the site's default route.
         '';
         sources = mkOption {
@@ -223,7 +223,7 @@ in
         '';
         after =
           typedD types.ints.positive 5
-            "Minutes without an Established hub session (and without a ping answer) before the client is restarted.";
+            "Minutes without an Established hub session and without a ping answer, while the NetBird server answers, before the client is restarted.";
         cooldown = typedD types.ints.positive 15 "Minimum minutes between two restarts.";
       };
     };

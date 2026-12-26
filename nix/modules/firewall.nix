@@ -1,5 +1,5 @@
 # Firewall (nftables). Zones: lan, wan, mesh (the EVPN devices: other sites, but also the
-# internet, which reaches the public prefixes through the hub)
+# internet, which reaches the public prefixes through the hub or another site's upstream)
 # and trusted (sources in trusted.v4/v6; on the WAN only with trusted.onWan). Contents:
 # services on the router (defaults below), rules generated from the features, port
 # forwards, the announced WAN nets, reply-to on the WAN, NAT44/NAT66 and the drop log.
@@ -24,6 +24,14 @@ let
   hasUpstreams = d.upstreamIfs != [ ];
   upstreamSet = nftSet (quote d.upstreamIfs);
   publicSet = nftSet cfg.bgp.upstreamNetworks;
+  upstreamPeers = nftSet (lib.concatMap (u: u.addresses) cfg.bgp.upstreams);
+  # The largest TCP segment on the way from an upstream to any site.
+  upstreamMss =
+    lib.foldl' lib.min ev.mtu (map (u: u.gre.mtu) (lib.filter (u: u.gre != null) cfg.bgp.upstreams))
+    - 60;
+  # A tunnel removed from the configuration stays until the next reboot (networkd deletes none).
+  staleTunnels = ''iifname "gre-*" ${lib.optionalString hasUpstreams "iifname != ${upstreamSet} "}drop'';
+  echoIfs = if hasUpstreams then nftSet (quote ([ wanIf ] ++ d.upstreamIfs)) else ''"${wanIf}"'';
   greRemotes = nftSet (map (u: u.gre.remote) (lib.filter (u: u.gre != null) cfg.bgp.upstreams));
   upstreamBgp = lib.concatMapStringsSep "\n        " (
     u: ''iifname "${u.iface}" ip6 saddr ${nftSet u.addresses} tcp dport 179 accept''
@@ -201,16 +209,22 @@ in
 
       chain input {
         type filter hook input priority filter; policy drop;
+        ${staleTunnels}
+        ${lib.optionalString hasUpstreams ''
+          # Upstreams: no IPv4, and no forged senders (a neighbor's own address may be a ULA)
+          iifname ${upstreamSet} meta nfproto ipv4 drop
+          iifname ${upstreamSet} ip6 saddr @trusted6 ip6 saddr != ${upstreamPeers} drop
+        ''}
         ct state vmap { established : accept, related : accept, invalid : drop }
         iifname "lo" accept
-        # Echo from the WAN is limited per source; every other ICMP type stays open
+        # Echo from the internet is limited per source; every other ICMP type stays open
         # (neighbor discovery, router advertisements, path MTU discovery).
         iifname "${wanIf}" icmp type echo-request meter icmp_echo4 { ip saddr limit rate over ${cfg.firewall.icmpEchoRate} } drop
-        iifname "${wanIf}" icmpv6 type echo-request meter icmp_echo6 { ip6 saddr limit rate over ${cfg.firewall.icmpEchoRate} } drop
+        iifname ${echoIfs} icmpv6 type echo-request meter icmp_echo6 { ip6 saddr limit rate over ${cfg.firewall.icmpEchoRate} } drop
         ip protocol icmp accept
         ip6 nexthdr icmpv6 accept
         ${lib.optionalString hasUpstreams ''
-          # Upstreams: the tunnels, and on them only BGP (before the services: a source of
+          # Upstreams: the tunnels, and on them only BGP and ICMPv6 (before the services: a source of
           # trusted.v6 is forged there)
           iifname "${wanIf}" ip saddr ${greRemotes} meta l4proto gre accept
           ${upstreamBgp}
@@ -273,18 +287,28 @@ in
         # cluster's addresses). That host answers the client directly (same L2), so the router
         # sees one direction only and conntrack would drop the client's ACKs as invalid.
         iifname "${lanIf}" oifname "${lanIf}" accept
+        ${staleTunnels}
         ${lib.optionalString hasUpstreams ''
-          # Upstreams: only the public networks, and no forged senders
+          # Upstreams: only the public networks, and no forged senders (a neighbor's own address may
+          # be a ULA: only its ICMPv6 passes, e.g. for the path MTU)
           iifname ${upstreamSet} meta nfproto ipv4 drop
-          iifname ${upstreamSet} ip6 saddr @trusted6 drop
+          iifname ${upstreamSet} ip6 saddr @trusted6 ip6 saddr != ${upstreamPeers} drop
+          iifname ${upstreamSet} ip6 saddr ${upstreamPeers} meta l4proto != ipv6-icmp drop
           iifname ${upstreamSet} ip6 daddr != ${publicSet} drop
           oifname ${upstreamSet} meta nfproto ipv4 drop
           oifname ${upstreamSet} ip6 saddr != ${publicSet} drop
-          oifname ${upstreamSet} tcp flags syn tcp option maxseg size set rt mtu
-          # Traffic of other sites passes without connection tracking (its other direction may
-          # take another way); the site it belongs to filters it.
+          # Lowers the segment size of new connections to what fits into the tunnels and the mesh
+          oifname ${upstreamSet} tcp flags syn tcp option maxseg size > ${toString upstreamMss} tcp option maxseg size set ${toString upstreamMss}
+          iifname ${upstreamSet} tcp flags syn tcp option maxseg size > ${toString upstreamMss} tcp option maxseg size set ${toString upstreamMss}
+          # Traffic of other sites passes before the connection state is checked (its other direction
+          # may take another way); the site it belongs to filters it.
           iifname ${upstreamSet} oifname ${meshSet} accept
           iifname ${meshSet} oifname ${upstreamSet} accept
+        ''}
+        ${lib.optionalString hasMesh ''
+          # TCP MSS follows the path MTU of the mesh (VXLAN 1370 < 1500), both directions (before
+          # the rules that accept)
+          oifname ${meshSet} tcp flags syn tcp option maxseg size set rt mtu
         ''}
         ct state vmap { established : accept, related : accept, invalid : drop }
         ip protocol icmp accept
@@ -292,8 +316,6 @@ in
 
         iifname "${lanIf}" accept                       # lan -> anywhere
         ${lib.optionalString hasMesh ''
-          # TCP MSS follows the path MTU of the mesh (VXLAN 1370 < 1500), both directions
-          oifname ${meshSet} tcp flags syn tcp option maxseg size set rt mtu
           # mesh -> lan (spoke: no transit): only our networks. The internet reaches the public
           # prefixes through the mesh too: its ports are opened per address (extraForwardRules)
           iifname ${meshSet} oifname "${lanIf}" ip saddr @trusted4 accept

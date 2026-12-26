@@ -5,10 +5,10 @@
 # The VXLAN's local address is our NetBird overlay IP, which only exists after the first
 # enrollment: networkd builds VRF + bridge, a small unit creates/updates the VXLAN device
 # from wt0's address and keeps its settings (timer: also heals a re-enrollment).
-# Egress: sources of the public prefixes use the hub's default route in the mesh table (policy
-# rules), after the specific routes of the main table.
-# Traffic from the mesh to the site's public prefixes is routed by the main table, never by the
-# hub's default route in the mesh table (a loop).
+# Egress: sources of the public prefixes use the default route of the mesh table (policy rules:
+# an own upstream, else the hub), after the specific routes of the main table.
+# Traffic from the mesh to the networks the site announces is routed by the main table, never by
+# the hub's default route in the mesh table (a loop).
 {
   config,
   lib,
@@ -30,7 +30,12 @@ let
   wt = cfg.transport.netbird.iface;
   # Whether an egress source lies inside a prefix of the site.
   ownSource = s: lib.any (p: rlib.within6 p.prefix s) cfg.publicV6;
-  # Policy rule priorities: traffic to the site's public prefixes, then the egress: the main
+  # The IPv6 networks the site announces.
+  siteNetworks =
+    map (p: p.prefix) cfg.publicV6
+    ++ cfg.bgp.originate6
+    ++ lib.optional (cfg.derived.wanNet6 != null) cfg.derived.wanNet6;
+  # Policy rule priorities: traffic to the site's networks, then the egress: the main
   # table first (below the default rule of the main table, 32766), then the mesh table.
   sitePrio = 499;
   mainPrio = 500;
@@ -119,14 +124,14 @@ in
       matchConfig.Name = ev.vrf;
       linkConfig.RequiredForOnline = "no";
       # Egress: the specific routes of the main table first (the LAN, the other sites), then
-      # the default route of the mesh table (the hub); without one, the site's default route.
+      # the default route of the mesh table (an own upstream, else the hub); without one, the site's default route.
       routingPolicyRules =
-        map (p: {
+        map (n: {
           Family = "ipv6";
-          To = p.prefix;
+          To = n;
           Table = "main";
           Priority = sitePrio;
-        }) cfg.publicV6
+        }) siteNetworks
         ++ lib.optionals ev.egress.enable (
           lib.concatMap (source: [
             {

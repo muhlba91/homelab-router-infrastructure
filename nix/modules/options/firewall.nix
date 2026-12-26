@@ -134,8 +134,8 @@ in
         burst = typedD types.ints.positive 20 "Burst (packets) of the drop log's rate limit.";
       };
       icmpEchoRate = typedD (types.strMatching "[0-9]+/(second|minute|hour)") "10/second" ''
-        Rate limit of ICMP/ICMPv6 echo requests arriving on the WAN, per source address;
-        faster ones are dropped. Other ICMP types and all non-WAN interfaces are not limited.
+        Rate limit of ICMP/ICMPv6 echo requests arriving on the WAN and on own upstreams, per source
+        address; faster ones are dropped. Other ICMP types and interfaces are not limited.
       '';
       extraForwardRules = mkOption {
         type = types.lines;

@@ -722,7 +722,7 @@ lib.runTests {
     };
   };
   # Parts of the site's publicV6: accepted from a strict neighbor on the LAN only, never from
-  # the mesh, and not passed on to it.
+  # the mesh, and not passed on to it. The other public ranges are refused.
   testBgpSitePrefixes =
     let
       frr = s: s.config.services.frr.config;
@@ -733,6 +733,9 @@ lib.runTests {
       expr = {
         list = has "ipv6 prefix-list SITE6 seq 10 permit 2001:db8:7200::/56 ge 57" f;
         lan = has "route-map PEER-IN6-LAN-TRANSIT in" f;
+        otherSites =
+          has "ipv6 prefix-list GLOBAL6 seq 10 permit 2000::/3 le 128" f
+          && has "route-map PEER-IN6-LAN-TRANSIT deny 7\n match ipv6 address prefix-list GLOBAL6\nexit\nroute-map PEER-IN6-LAN-TRANSIT permit 10" f;
         rule = lib.any (
           r: r.To or null == "2001:db8:7200::/56" && r.Table == "main"
         ) home.config.systemd.network.networks."40-mesh".routingPolicyRules;
@@ -758,6 +761,7 @@ lib.runTests {
       expected = {
         list = true;
         lan = true;
+        otherSites = true;
         rule = true;
         mesh = true;
         announced = true;
@@ -793,6 +797,7 @@ lib.runTests {
         ];
         clientListens = has "bgp listen" (frr client) || has accepts (rules client);
         health = map (s: has missing (healthScript s)) [
+          reflector
           client
           spoke
         ];
@@ -808,10 +813,43 @@ lib.runTests {
         clientListens = false;
         health = [
           true
+          true
           false
         ];
       };
     };
+  # Traffic from the mesh to every IPv6 network the site announces is routed by the main table.
+  testMeshToSite = {
+    expr =
+      map
+        (
+          s:
+          map (r: r.To) (
+            lib.filter (
+              r: r ? To && r.Table == "main" && r.Priority == 499
+            ) s.config.systemd.network.networks."40-mesh".routingPolicyRules
+          )
+        )
+        [
+          server
+          # an announced WAN network
+          (with' server {
+            router.wan.v6.announce = true;
+            router.wan.v6.address = lib.mkForce "2001:db8:99::2/64";
+          })
+        ];
+    expected = [
+      [
+        "2001:db8:7300:100::/56"
+        "fd73:7300:73::/48"
+      ]
+      [
+        "2001:db8:7300:100::/56"
+        "fd73:7300:73::/48"
+        "2001:db8:99:0:0:0:0:0/64"
+      ]
+    ];
+  };
   # Own upstreams: only the VRF uses their default route, the forged senders are dropped, and the
   # incomplete configurations fail.
   testUpstreams =
@@ -819,13 +857,34 @@ lib.runTests {
       f = server.config.services.frr.config;
       r = rules server;
       change = c: fails server { router = c; };
+      # Whether `a` comes before `b` in the ruleset (both must exist).
+      before = a: b: has b r && has a (lib.head (lib.splitString b r));
+      up = ''iifname { "gre-a", "gre-ix" }'';
+      transit = ''${up} oifname { "br50001", "mesh" } accept'';
     in
     {
       expr = {
         mainKeepsProvider = has "table-map NO-UPSTREAM" f;
         lastResort = has "advertise ipv6 unicast route-map MESH-ADV6" f;
         prepend = has "set as-path prepend 64500 64500 64500\n" f;
-        forged = has ''iifname { "gre-a", "gre-ix" } ip6 saddr @trusted6 drop'' r;
+        forgedInput = before "${up} ip6 saddr @trusted6 ip6 saddr != " "ct state vmap";
+        order = map (a: before "${up} ${a}" transit) [
+          "meta nfproto ipv4 drop"
+          "ip6 saddr @trusted6 ip6 saddr != { 2001:db8:ffff:1::1, 2001:db8:ffff:2::1, 2001:db8:ffff:2::3 } drop"
+          "ip6 saddr { 2001:db8:ffff:1::1, 2001:db8:ffff:2::1, 2001:db8:ffff:2::3 } meta l4proto != ipv6-icmp drop"
+          "ip6 daddr != { 2001:db8:7300::/48 } drop"
+          "tcp flags syn tcp option maxseg size > 1310 tcp option maxseg size set 1310"
+        ];
+        outgoing = before ''oifname { "gre-a", "gre-ix" } tcp flags syn tcp option maxseg size > 1310'' transit;
+        input = before "${up} drop" "# Services (router.firewall.services)";
+        stale = has ''iifname "gre-*" iifname != { "gre-a", "gre-ix" } drop'' r;
+        staleOthers = has ''iifname "gre-*" drop'' (rules spoke);
+        sameAddress = change {
+          bgp.peers = lib.mkForce [
+            (peer "twice" (lib.head (lib.head server.config.router.bgp.upstreams).addresses))
+          ];
+        };
+        marker = has "route-map MESH-OUT6 permit 5\n match ipv6 address prefix-list DEFAULT6\n match large-community UPSTREAM" f;
         onlyPublic = has ''oifname { "gre-a", "gre-ix" } ip6 saddr != { 2001:db8:7300::/48 } drop'' r;
         others = map (s: has "UPSTREAM" (s.config.services.frr.config + rules s)) [
           home
@@ -833,12 +892,27 @@ lib.runTests {
         ];
         noEgress = change { evpn.egress.enable = lib.mkForce false; };
         noNetworks = change { bgp.upstreamNetworks = lib.mkForce [ ]; };
+        otherNetwork = change { bgp.upstreamNetworks = lib.mkForce [ "2001:db8:7300:200::/56" ]; };
+        untrusted = change { trusted.v6 = lib.mkForce [ "fc00::/7" ]; };
       };
       expected = {
         mainKeepsProvider = true;
         lastResort = true;
         prepend = true;
-        forged = true;
+        forgedInput = true;
+        order = [
+          true
+          true
+          true
+          true
+          true
+        ];
+        outgoing = true;
+        input = true;
+        stale = true;
+        staleOthers = true;
+        sameAddress = true;
+        marker = true;
         onlyPublic = true;
         others = [
           false
@@ -846,6 +920,8 @@ lib.runTests {
         ];
         noEgress = true;
         noNetworks = true;
+        otherNetwork = true;
+        untrusted = true;
       };
     };
   testEvpnRecovery = {

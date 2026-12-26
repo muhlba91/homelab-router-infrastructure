@@ -4,7 +4,7 @@
 #   accept4/6 and never own prefixes or their more-specifics (PEER-IN). Per neighbor
 #   inPolicy/outPolicy can be allow-all or deny-all.
 # * A strict neighbor on the LAN (e.g. a k8s cluster) may announce parts of the site's publicV6
-#   (SITE6), which win over the blackhole. The mesh only sees the whole prefix; the router
+#   (SITE6), which win over the blackhole, but no other public range (GLOBAL6). The mesh only sees the whole prefix; the router
 #   decides where inside the site it goes (policy rule: evpn.nix).
 # * EVPN (devices: evpn.nix): iBGP l2vpn-evpn to the hub. Own prefixes are leaked into the
 #   L3VNI VRF (MESH-OUT), remote ones out of it (PEER-IN, never the NetBird underlay).
@@ -40,11 +40,10 @@ let
     ++ lib.optional (d.wanNet6 != null) d.wanNet6
     ++ map (p: p.prefix) cfg.publicV6
     ++ map (l: "${l.address}/128") (lib.filter (l: isV6 l.address) announced);
-  # Neighbors that may announce parts of publicV6: the strict ones on the LAN.
+  # The strict neighbors on the LAN: of the public ranges they may only announce parts of publicV6.
   prefixLen = p: lib.toInt (lib.last (lib.splitString "/" p));
   site6 = lib.filter (p: prefixLen p < 128) (map (p: p.prefix) cfg.publicV6);
-  announcesSite = p: site6 != [ ] && p.v6 && p.inPolicy == "strict" && p.iface == d.lanIf;
-  hasSite = lib.any announcesSite peers;
+  onLan = p: p.v6 && p.inPolicy == "strict" && p.iface == d.lanIf;
   # "<list> seq N <action> <prefix> le <max>" lines, numbered from `start` in steps of 10.
   plist =
     kw: name: start: action: max: prefixes:
@@ -133,7 +132,7 @@ let
       [
         "neighbor ${a} remote-as ${toString u.remoteAs}"
         "neighbor ${a} description ${u.name}"
-        "neighbor ${a} timers 10 30"
+        "neighbor ${a} timers 20 60"
         "neighbor ${a} timers connect 10"
       ]
       ++ lib.optional (!u.enforceFirstAs) "no neighbor ${a} enforce-first-as"
@@ -181,10 +180,12 @@ let
           route-map NO-UPSTREAM permit 20
           exit
           route-map MESH-OUT6 permit 5
+           match ipv6 address prefix-list DEFAULT6
            match large-community UPSTREAM
            set local-preference +${toString ownExitPref}
           exit
           route-map MESH-ADV6 permit 10
+           match ipv6 address prefix-list DEFAULT6
            match large-community UPSTREAM
            set local-preference ${toString lastResortPref}
           exit
@@ -202,7 +203,7 @@ let
     sfx: p:
     if p.inPolicy == "deny-all" then
       "DENY-ALL"
-    else if sfx == "6" && announcesSite p then
+    else if sfx == "6" && onLan p then
       "PEER-IN6-LAN${lib.optionalString p.transit "-TRANSIT"}"
     else if p.transit then
       "PEER-IN${sfx}-TRANSIT"
@@ -247,24 +248,37 @@ let
           exit''
       }'';
 
-  # Inbound maps of the LAN neighbors that may announce parts of publicV6.
-  siteMaps = lib.optionalString hasSite (
+  # Inbound maps of the LAN neighbors: parts of publicV6, no other public range (it belongs to
+  # another site), and the private ones of accept6.
+  lanMaps = lib.optionalString (lib.any onLan peers) (
     "\n"
     + lines (
-      [
-        (lib.concatImapStringsSep "\n" (
+      lib.optional (site6 != [ ]) (
+        lib.concatImapStringsSep "\n" (
           i: p: "ipv6 prefix-list SITE6 seq ${toString (i * 10)} permit ${p} ge ${toString (prefixLen p + 1)}"
-        ) site6)
-      ]
-      ++ map (transit: ''
-        route-map PEER-IN6-LAN${lib.optionalString transit "-TRANSIT"} permit 5
-         match ipv6 address prefix-list SITE6${strip}
-        exit
-        route-map PEER-IN6-LAN${lib.optionalString transit "-TRANSIT"} permit 10
-         match ipv6 address prefix-list IN6${
-           if transit then "\n set large-community ${marker} additive" else strip
-         }
-        exit'') (lib.unique (map (p: p.transit) (lib.filter announcesSite peers)))
+        ) site6
+      )
+      ++ [ "ipv6 prefix-list GLOBAL6 seq 10 permit 2000::/3 le 128" ]
+      ++ map (
+        transit:
+        let
+          name = "PEER-IN6-LAN${lib.optionalString transit "-TRANSIT"}";
+        in
+        lib.optionalString (site6 != [ ]) ''
+          route-map ${name} permit 5
+           match ipv6 address prefix-list SITE6${strip}
+          exit
+        ''
+        + ''
+          route-map ${name} deny 7
+           match ipv6 address prefix-list GLOBAL6
+          exit
+          route-map ${name} permit 10
+           match ipv6 address prefix-list IN6${
+             if transit then "\n set large-community ${marker} additive" else strip
+           }
+          exit''
+      ) (lib.unique (map (p: p.transit) (lib.filter onLan peers)))
     )
   );
 
@@ -342,7 +356,7 @@ lib.mkIf bgp.enable {
     !
     ${lib.optionalString hasTransit "bgp large-community-list standard TRANSIT seq 5 permit ${marker}"}
     ${familyMaps families.v4}
-    ${familyMaps families.v6}${extraMaps}${siteMaps}${upstreamMaps}
+    ${familyMaps families.v6}${extraMaps}${lanMaps}${upstreamMaps}
     !
     ${lib.optionalString ev.enable ''
       route-map SRC4 permit 10
