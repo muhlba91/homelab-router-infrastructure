@@ -258,6 +258,8 @@ bgp:
   asn: 201421
   evpn:
     enabled: true
+    egress:
+      enabled: true
   peers:
     - name: home-cluster
       address: "2a01:aea0:dd3:25a:1000:1:1:1"
