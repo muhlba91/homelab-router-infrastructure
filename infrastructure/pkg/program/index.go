@@ -43,6 +43,11 @@ func Run(ctx *pulumi.Context) error {
 		return pErr
 	}
 
+	netbirdConfig.Reflectors, err = netbird.LookupReflectors(ctx, netbirdProvider, sites)
+	if err != nil {
+		return err
+	}
+
 	outputs := pulumi.Map{}
 	for _, data := range sites {
 		siteData, sErr := site.ConfigureSite(ctx, data, sshKeys, netbirdConfig, netbirdProvider)

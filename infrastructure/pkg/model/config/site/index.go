@@ -71,6 +71,12 @@ func (c *Config) UsesEVPN() bool {
 	return c.BGP != nil && c.BGP.EVPN != nil && defaults.GetOrDefault(c.BGP.EVPN.Enabled, false)
 }
 
+// IsReflector reports whether the router reflects the routes between the sites (bgp.evpn.reflector); a disabled site
+// does not.
+func (c *Config) IsReflector() bool {
+	return c.IsEnabled() && c.UsesEVPN() && defaults.GetOrDefault(c.BGP.EVPN.Reflector, false)
+}
+
 // UsesCrowdSecConsole reports whether the router runs CrowdSec and enrolls it in the console
 // (security.crowdsec.enabled and security.crowdsec.console.enabled).
 func (c *Config) UsesCrowdSecConsole() bool {

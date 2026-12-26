@@ -51,6 +51,9 @@ type BGPPeerConfig struct {
 type EVPNConfig struct {
 	// Enabled indicates whether EVPN is enabled for the site; it needs NetBird.
 	Enabled *bool `yaml:"enabled,omitempty"`
+	// Reflector indicates whether the site's router reflects the routes between the sites too, next to the hub: every
+	// other site gets a session to it once it is enrolled in NetBird (its address is looked up).
+	Reflector *bool `yaml:"reflector,omitempty"`
 	// Egress is the Internet egress of exposed services through the hub.
 	Egress *EgressConfig `yaml:"egress,omitempty"`
 }

@@ -182,6 +182,9 @@ func TestValidate(t *testing.T) {
 		"evpn without netbird": {func(c *site.Config) {
 			c.BGP = &site.BGPConfig{ASN: 1, EVPN: &site.EVPNConfig{Enabled: ptr(true)}}
 		}, "bgp.evpn"},
+		"reflector without evpn": {func(c *site.Config) {
+			c.BGP = &site.BGPConfig{ASN: 1, EVPN: &site.EVPNConfig{Reflector: ptr(true)}}
+		}, "bgp.evpn.reflector"},
 		"transit without evpn": {func(c *site.Config) {
 			peer(c, &site.BGPPeerConfig{Name: "p", Address: "10.0.0.9", RemoteASN: 1, Transit: ptr(true)})
 		}, "transit"},

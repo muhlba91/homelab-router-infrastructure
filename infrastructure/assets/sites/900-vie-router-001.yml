@@ -258,6 +258,7 @@ bgp:
   asn: 201421
   evpn:
     enabled: true
+    reflector: true
     egress:
       enabled: true
   peers:

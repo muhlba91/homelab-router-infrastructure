@@ -346,6 +346,9 @@ func (c *Config) validateBGP() []error {
 	if evpn && !c.UsesNetbird() {
 		errs = append(errs, errors.New("bgp.evpn: enabled needs transport.netbird.enabled"))
 	}
+	if !evpn && c.BGP.EVPN != nil && defaults.GetOrDefault(c.BGP.EVPN.Reflector, false) {
+		errs = append(errs, errors.New("bgp.evpn.reflector: needs bgp.evpn.enabled"))
+	}
 	if c.BGP.ASN == 0 {
 		errs = append(errs, errors.New("bgp.asn: required"))
 	}

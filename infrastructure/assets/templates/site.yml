@@ -204,6 +204,8 @@ bgp:
   asn: 64923
   evpn:
     enabled: false
+    # reflect the routes between the sites too, next to the hub (used once the router is enrolled in NetBird)
+    reflector: false
     # egress: sources of the additionalRoutableNetworks leave through the hub (the provider drops them)
     #   enabled: false
     #   sources: ["2001:678:dc0:300::/64"]

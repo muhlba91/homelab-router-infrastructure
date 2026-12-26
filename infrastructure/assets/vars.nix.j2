@@ -401,6 +401,19 @@ Conventions:
       enable = {{ . }};
       {{- end }}
       hubVtep = "{{ $.Netbird.HubIP }}";
+      {{- with .Reflector }}
+      reflector = {{ . }};
+      {{- end }}
+      {{- with $.Netbird.Reflectors }}
+      reflectors = [
+        {{- range . }}
+        {
+          name = "{{ .Name }}";
+          address = "{{ .IP }}";
+        }
+        {{- end }}
+      ];
+      {{- end }}
       {{- with .Egress }}
       egress = {
         {{- with .Enabled }}

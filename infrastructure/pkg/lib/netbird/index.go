@@ -1,12 +1,15 @@
 package netbird
 
 import (
+	"fmt"
+
 	nbProvider "github.com/KitStream/netbird-pulumi-provider/sdk/go/netbird"
 	"github.com/muhlba91/pulumi-shared-library/pkg/lib/netbird/setupkey"
 	"github.com/muhlba91/pulumi-shared-library/pkg/model/rotation"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
 
 	"github.com/muhlba91/homelab-router-infrastructure/pkg/lib/config"
+	"github.com/muhlba91/homelab-router-infrastructure/pkg/model/config/site"
 	netbirdModel "github.com/muhlba91/homelab-router-infrastructure/pkg/model/netbird"
 )
 
@@ -54,4 +57,63 @@ func CreateSetupKey(
 	}
 
 	return key.Key, nil
+}
+
+// LookupReflectors returns the reflectors among the sites with their NetBird addresses. A router has no address before
+// it is enrolled (its peer is named after the site): such a reflector is left out with a warning until the next run.
+// Any other failure is an error, so that an outage of NetBird does not remove the reflectors from the routers.
+// ctx: The Pulumi context.
+// provider: The NetBird provider.
+// sites: The site configurations.
+func LookupReflectors(
+	ctx *pulumi.Context,
+	provider *nbProvider.Provider,
+	sites []*site.Config,
+) ([]netbirdModel.Reflector, error) {
+	var reflectors []netbirdModel.Reflector
+	for _, data := range sites {
+		if !data.IsReflector() {
+			continue
+		}
+
+		peers, err := nbProvider.GetPeers(
+			ctx,
+			&nbProvider.GetPeersArgs{Name: pulumi.StringRef(data.Name)},
+			pulumi.Provider(provider),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("site %q: bgp.evpn.reflector: listing the NetBird peers: %w", data.Name, err)
+		}
+		if len(peers.Ids) == 0 {
+			msg := fmt.Sprintf(
+				"site %q: not enrolled in NetBird yet, the other sites do not use it as a reflector: run again afterwards",
+				data.Name,
+			)
+			if lErr := ctx.Log.Warn(msg, nil); lErr != nil {
+				return nil, lErr
+			}
+			continue
+		}
+		if len(peers.Ids) > 1 {
+			return nil, fmt.Errorf(
+				"site %q: bgp.evpn.reflector: %d NetBird peers have this name, remove the old ones",
+				data.Name, len(peers.Ids),
+			)
+		}
+
+		peer, err := nbProvider.LookupPeer(
+			ctx,
+			&nbProvider.LookupPeerArgs{Id: pulumi.StringRef(peers.Ids[0])},
+			pulumi.Provider(provider),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("site %q: bgp.evpn.reflector: reading the NetBird peer: %w", data.Name, err)
+		}
+		if peer.Ip == "" {
+			return nil, fmt.Errorf("site %q: bgp.evpn.reflector: the NetBird peer has no address", data.Name)
+		}
+		reflectors = append(reflectors, netbirdModel.Reflector{Name: data.Name, IP: peer.Ip})
+	}
+
+	return reflectors, nil
 }

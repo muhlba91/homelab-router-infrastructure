@@ -1,6 +1,8 @@
 package site
 
 import (
+	"slices"
+
 	"github.com/muhlba91/pulumi-shared-library/pkg/util/template"
 
 	"github.com/muhlba91/homelab-router-infrastructure/pkg/model/config/site"
@@ -17,6 +19,8 @@ type netbirdView struct {
 	Address string
 	// HubIP is the NetBird IPv4 address of the hub (its EVPN VTEP).
 	HubIP string
+	// Reflectors are the other site routers that reflect the routes between the sites.
+	Reflectors []netbirdModel.Reflector
 }
 
 // renderVars renders the vars.nix file of a site.
@@ -30,10 +34,14 @@ func renderVars(
 	hostKey string,
 	netbirdConfig *netbirdModel.Config,
 ) (string, error) {
+	reflectors := slices.DeleteFunc(slices.Clone(netbirdConfig.Reflectors), func(r netbirdModel.Reflector) bool {
+		return r.Name == site.Name
+	})
+
 	return template.Render(varsTemplate, map[string]any{
 		"Router":  site,
 		"SSHKeys": sshKeys,
 		"HostKey": hostKey,
-		"Netbird": netbirdView{Address: netbirdConfig.Address, HubIP: netbirdConfig.HubIP},
+		"Netbird": netbirdView{Address: netbirdConfig.Address, HubIP: netbirdConfig.HubIP, Reflectors: reflectors},
 	})
 }

@@ -41,8 +41,17 @@ func (Mocks) NewResource(args pulumi.MockResourceArgs) (string, resource.Propert
 	return args.Name + "-id", outputs, nil
 }
 
-// Call returns the arguments of a function call unchanged.
+// Call returns the arguments of a function call; every name has one NetBird peer, which has an address.
 // args: The function's token and arguments.
 func (Mocks) Call(args pulumi.MockCallArgs) (resource.PropertyMap, error) {
-	return args.Args, nil
+	outputs := args.Args.Copy()
+
+	switch args.Token {
+	case "netbird:index/getPeers:getPeers":
+		outputs["ids"] = resource.NewArrayProperty([]resource.PropertyValue{resource.NewStringProperty("mock-peer")})
+	case "netbird:index/getPeer:getPeer":
+		outputs["ip"] = resource.NewStringProperty("10.253.0.9")
+	}
+
+	return outputs, nil
 }

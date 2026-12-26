@@ -132,6 +132,14 @@ The format is described in the [template](infrastructure/assets/templates/site.y
 > Values are rendered into Nix strings without escaping. A backslash must be doubled (e.g. the DNS filter rule
 > `/ads\\d+\\.example/`), and values must not contain `"` or `${` (nor `''` in the raw firewall rules).
 
+### EVPN Reflectors
+
+The hub reflects the routes between the sites. `bgp.evpn.reflector: true` makes a site's router do it too, so that the sites reach each other while the hub is down.
+
+- The router's address is looked up in NetBird by the site's name on every run.
+- A new site can have the flag from the start: it is left out with a warning until it is enrolled, and the next run adds it to the other routers.
+- Two peers with the same name, or a NetBird that does not answer, stop the run; the routers keep their configuration. After a reinstall, remove the router's old peer and run again.
+
 ### Own Upstreams
 
 `bgp.upstreams` gives a site its own exit and entrance for the public prefixes (`additionalRoutableNetworks`); an entry has the format of the neighbor files of the core infrastructure stack.
