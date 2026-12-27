@@ -30,7 +30,8 @@ disabled deletes its keys) and leave `deploy.automated` off until the swap (CI w
 
 2. In the console (user `nixos`): `passwd` (temporary, only for copying the key), `ip -br a` (the installer's address).
 
-3. On the workstation (in `nix/`): copy the site's deploy key to `root`, then install (wipes the disk, reboots):
+3. On the workstation (in `nix/`): copy the site's deploy key to `root`, then install (asks for the site name,
+   wipes the disk, reboots):
 
    ```bash
    ssh-keygen -y -f ../infrastructure/outputs/keys/<site>/deploy-key | ssh -o StrictHostKeyChecking=no \

@@ -153,7 +153,7 @@ the web UI (8006).
    ```
 
 3. On the workstation (in `nix/`): copy the site's deploy key to `root` (asks for the temporary password), then
-   install (wipes the disk, reboots into the router):
+   install (asks for the site name, wipes the disk, reboots into the router):
 
    ```bash
    ssh-keygen -y -f ../infrastructure/outputs/keys/<site>/deploy-key | ssh -o StrictHostKeyChecking=no \

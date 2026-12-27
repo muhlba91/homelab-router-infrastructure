@@ -16,12 +16,15 @@
 #   ./router push-secrets <site>         deliver $OUTPUTS/keys/<site>/secrets/ to the router
 #   ./router deploy <site> [deploy args] push secrets, then deploy-rs (magic rollback); without
 #                                        args, skipped if the router already runs this system
-#   ./router health <site>               failed units, BGP sessions, ZFS pool, pending reboot (warning)
+#   ./router health <site>               BGP, DNS, DHCP sockets, failed units, ZFS pool, pending reboot (warning)
 #   ./router virsh <site> [args]         virsh on the site's host, as the user `virt` (needs no local install)
-#   ./router install <site> <ip>         first install: nixos-anywhere (+ secrets); kexecs into an
-#                                        installer first (skipped on a NixOS installer), so it runs
-#                                        from a provider rescue system
+#   ./router install <site> <ip>         first install (asks for the site name): nixos-anywhere (+ secrets);
+#                                        kexecs into an installer first (skipped on a NixOS installer), so it
+#                                        runs from a provider rescue system
 #   ./router ssh <site> [command]        SSH as `deploy` to the site's mgmt address with its key
+#
+# ROUTER_ADDRESS=<IPv4 address or name> reaches the router there instead of on its mgmt address (mesh down);
+# the pinned host key still applies.
 #
 # OUTPUTS=<dir> selects the site data (default ../infrastructure/outputs, written by Pulumi);
 # any folder of the same layout works. Without site data: the fixtures in tests/sites.
@@ -69,6 +72,11 @@ target() {
   t=$(ev --raw ".#routerTarget.\"$1\"") || die "no deployable site '$1'"
   MGMT=${t%% *}
   known=""; [ "$t" = "$MGMT" ] || known=$t
+  if [ -n "${ROUTER_ADDRESS:-}" ]; then
+    [ -n "$known" ] || die "ROUTER_ADDRESS needs a pinned host key"
+    MGMT=$ROUTER_ADDRESS
+    known="$MGMT ${t#* }"
+  fi
   export NX_KEYS="$OUTPUTS/keys" DEPLOY_KEY="$OUTPUTS/keys/$1/deploy-key" NX_KNOWN_HOSTS="$known"
 }
 
@@ -139,7 +147,7 @@ case "$cmd" in
     if [ "$dry" = 1 ]; then echo "router: dry run, secrets not pushed"; else push_secrets "$site"; fi
     # --skip-checks: `./router check` is the gate (deploy-rs would rerun every check).
     # shellcheck disable=SC2086
-    ./nx deploy --skip-checks ".#$site" "$@" -- $OVERRIDE
+    ./nx deploy --skip-checks ".#$site" ${ROUTER_ADDRESS:+--hostname "$ROUTER_ADDRESS"} "$@" -- $OVERRIDE
     # Only after the deploy: a rollback may still need them.
     [ "$dry" = 1 ] || push_secrets "$site" prune ;;
   ssh)
@@ -152,7 +160,10 @@ case "$cmd" in
     ip=${1:-}; [ -n "$ip" ] || usage
     target "$site"
     export NX_KNOWN_HOSTS="" # the installer's host key is not the router's
-    echo "router: first install of '$site' on root@$ip (wipes the target disk)"
+    echo "router: first install of '$site' on root@$ip wipes its disks, including every VM on them"
+    printf 'router: type the site name to continue: '
+    read -r answer || answer=""
+    [ "$answer" = "$site" ] || die "not confirmed, nothing installed"
     # nixos-anywhere cannot take --override-input (and re-locks an override that differs
     # from flake.nix), so a temporary copy of the flake points the `sites` input itself at
     # the site data and is installed from. The secrets tree becomes --extra-files (owned by

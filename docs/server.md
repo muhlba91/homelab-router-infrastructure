@@ -36,6 +36,10 @@ old system).
 
 ## Install from the provider's rescue system
 
+> [!WARNING]
+> A reinstall destroys every guest: `rpool/guests` is on the wiped disks and this repository keeps no copy.
+> Copy the guest disks elsewhere first, or make sure the guest repositories can rebuild them.
+
 1. In the rescue system, clear the old metadata so that nothing is active afterwards:
 
    ```bash
@@ -59,8 +63,8 @@ old system).
    ./router install <site> <ip>
    ```
 
-   It kexecs into an installer in RAM (the rescue system needs internet), installs and reboots (about 10 minutes). On
-   a NixOS installer (an ISO) it skips the kexec.
+   It asks for the site name, then kexecs into an installer in RAM (the rescue system needs internet), installs and
+   reboots (about 10 minutes). On a NixOS installer (an ISO) it skips the kexec.
 
 4. If the installer's address differs after the kexec (a DHCP client id that the provider does not know), run the
    command again with the new address.
