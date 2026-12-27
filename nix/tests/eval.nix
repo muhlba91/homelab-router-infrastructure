@@ -784,7 +784,7 @@ lib.runTests {
         ];
       };
       accepts = ''iifname "wt0" ip saddr 10.253.0.0/16 tcp dport 179 accept'';
-      missing = "a reflector or upstream is missing";
+      missing = "a reflector, upstream or LAN neighbor is missing";
     in
     {
       expr = {
@@ -1458,6 +1458,58 @@ lib.runTests {
         noImage = true;
       };
     };
+
+  # A LAN neighbor that is down only warns; a spoke without one fails on any missing session.
+  testHealthOptionalNeighbors = {
+    expr = map (s: has "a reflector, upstream or LAN neighbor is missing" (healthScript s)) [
+      home
+      spoke
+    ];
+    expected = [
+      true
+      false
+    ];
+  };
+  # Only the LAN neighbor is optional; a missing DNS answer or DHCP socket fails the check.
+  testHealthChecks = {
+    expr = map (text: has text (healthScript home)) [
+      ''--argjson o '["2001:db8:72:1:1000::1"]' ''
+      ''"health-$SRANDOM.quad9.net" A 2>/dev/null |''
+      "grep -E 'status: (NOERROR|NXDOMAIN)'"
+      ''if [ -n "$dns" ]; then echo "ok   dns"; else echo "FAIL dns: no answer through AdGuard on 127.0.0.1 (AdGuard or its upstreams)"; rc=1''
+      "| any(up))"
+      "'sport = :67'"
+      ''if [ -n "$dhcp4" ]; then echo "ok   dhcpv4"; else echo "FAIL dhcpv4: nothing listens on udp 67"; rc=1''
+      "'sport = :547'"
+      ''if [ -n "$dhcp6" ]; then echo "ok   dhcpv6"; else echo "FAIL dhcpv6: nothing listens on udp 547"; rc=1''
+    ];
+    expected = lib.genList (_: true) 9;
+  };
+
+  # With EVPN, private ranges without a route are rejected, not sent to the provider.
+  testMeshUnreachable = {
+    expr =
+      map
+        (
+          s:
+          map (r: r.Destination) (
+            lib.filter (r: (r.Type or "") == "unreachable") (
+              s.config.systemd.network.networks."05-lo".routes or [ ]
+            )
+          )
+        )
+        [
+          home
+          (with' spoke { router.evpn.enable = lib.mkForce false; })
+        ];
+    expected = [
+      [
+        "10.0.0.0/8"
+        "fc00::/7"
+      ]
+      [ ]
+    ];
+  };
 
   # The pool check of `router-health` exists on server-zfs sites only.
   testHealthPoolCheck = {

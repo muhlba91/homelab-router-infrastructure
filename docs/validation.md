@@ -10,7 +10,8 @@ address of another site), `<PUBLIC_IP>`, `<management address>` (the site's `mgm
 ./router health <site>
 ```
 
-`ok bgp: n/n established` (`warn bgp:` means that a reflector or upstream is missing), `ok failed units: 0`, no pending-reboot warning.
+`ok bgp: n/n established` (`warn bgp:` means that a reflector, upstream or LAN neighbor is missing), `ok dns`, `ok dhcpv4`,
+`ok dhcpv6`, `ok failed units: 0`, no pending-reboot warning.
 
 ## 2. NetBird (sites with NetBird)
 

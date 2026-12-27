@@ -24,6 +24,12 @@ let
     ++ lib.optional (v6Static && wan.v6.gateway != null) (viaGateway wan.v6.gateway wan.v6.onLink)
     ++ lib.optional v6Dhcp { Gateway = "_ipv6ra"; };
   lanDummy = "${d.lanIf}-dummy";
+  # Private ranges, rejected without a route instead of following the default route to the
+  # provider; connected and BGP routes are more specific and win.
+  meshNets = lib.optionals cfg.evpn.enable [
+    "10.0.0.0/8"
+    "fc00::/7"
+  ];
 
   wanNetwork = {
     matchConfig.Name = d.wanIf;
@@ -200,15 +206,24 @@ in
   };
 
   # Loopback: site-owned public prefixes (an anchor address plus a blackhole route, so BGP
-  # can originate the prefix; more-specifics from BGP neighbors on the LAN win) and extra host addresses.
-  systemd.network.networks."05-lo" = lib.mkIf (cfg.publicV6 != [ ] || cfg.loopbacks != [ ]) {
-    matchConfig.Name = "lo";
-    address =
-      map (p: "${p.anchor}/128") cfg.publicV6
-      ++ map (l: if isV6 l.address then "${l.address}/128" else "${l.address}/32") cfg.loopbacks;
-    routes = map (p: {
-      Destination = p.prefix;
-      Type = "blackhole";
-    }) cfg.publicV6;
-  };
+  # can originate the prefix; more-specifics from BGP neighbors on the LAN win), extra host addresses and,
+  # with EVPN, the unreachable routes (meshNets).
+  systemd.network.networks."05-lo" =
+    lib.mkIf (cfg.publicV6 != [ ] || cfg.loopbacks != [ ] || meshNets != [ ])
+      {
+        matchConfig.Name = "lo";
+        address =
+          map (p: "${p.anchor}/128") cfg.publicV6
+          ++ map (l: if isV6 l.address then "${l.address}/128" else "${l.address}/32") cfg.loopbacks;
+        routes =
+          map (p: {
+            Destination = p.prefix;
+            Type = "blackhole";
+          }) cfg.publicV6
+          ++ map (n: {
+            Destination = n;
+            Type = "unreachable";
+            Metric = 4096;
+          }) meshNets;
+      };
 }

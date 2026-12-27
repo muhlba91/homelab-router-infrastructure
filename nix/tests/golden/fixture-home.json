@@ -221,7 +221,7 @@
     "lsm=landlock,yama,bpf"
   ],
   "networkd": {
-    "05-lo.network": "[Match]\nName=lo\n\n[Network]\nAddress=2001:db8:7200::1/128\n\n[Route]\nDestination=2001:db8:7200::/56\nType=blackhole\n\n",
+    "05-lo.network": "[Match]\nName=lo\n\n[Network]\nAddress=2001:db8:7200::1/128\n\n[Route]\nDestination=2001:db8:7200::/56\nType=blackhole\n\n[Route]\nDestination=10.0.0.0/8\nMetric=4096\nType=unreachable\n\n[Route]\nDestination=fc00::/7\nMetric=4096\nType=unreachable\n\n",
     "10-lan.link": "[Match]\nMACAddress=02:00:00:72:00:02\n\n[Link]\nName=lan0\n\n",
     "10-wan.link": "[Match]\nMACAddress=02:00:00:72:00:01\nType=ether\n\n[Link]\nName=wan0\n\n",
     "10-wan.network": "[Match]\nName=wan0\n\n[Link]\nRequiredForOnline=carrier\n\n[Network]\nIPv6AcceptRA=false\nLinkLocalAddressing=no\nVLAN=wan0.31\n\n",

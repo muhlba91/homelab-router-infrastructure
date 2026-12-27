@@ -132,6 +132,10 @@ The format is described in the [template](infrastructure/assets/templates/site.y
 > Values are rendered into Nix strings without escaping. A backslash must be doubled (e.g. the DNS filter rule
 > `/ads\\d+\\.example/`), and values must not contain `"` or `${` (nor `''` in the raw firewall rules).
 
+### Private Ranges Without a Route
+
+With EVPN, a router rejects private addresses (`10.0.0.0/8`, `fc00::/7`) without a connected or BGP route, instead of sending them to the provider.
+
 ### EVPN Reflectors
 
 The hub reflects the routes between the sites. `bgp.evpn.reflector: true` makes a site's router do it too, so that the sites reach each other while the hub is down.
@@ -178,7 +182,7 @@ only) are used.
 
 `./router` without arguments lists the commands: `sites`, `check`, `fmt`, `dump`, `golden` (rewrites the stored dumps
 of the shared fixtures, which a flake check compares), `push-secrets`, `deploy` (with magic rollback; skipped if
-current), `health` (failed units, BGP, a server's ZFS pool), `install` (nixos-anywhere; wipes the disk), `ssh`,
+current), `health` (BGP, DNS, DHCP, failed units, a server's ZFS pool), `install` (nixos-anywhere; wipes the disk), `ssh`,
 `virsh` (on a server's host), `libvirt-render` and `libvirt-deploy` (a VM from a spec), all run from `nix/`.
 
 Secrets are never part of the configuration: they are files pushed to `/var/lib/secrets` on the router, where the
