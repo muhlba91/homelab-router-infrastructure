@@ -71,7 +71,6 @@
     "querylog": {
       "interval": "7d"
     },
-    "schema_version": 34,
     "statistics": {
       "interval": "30d"
     }

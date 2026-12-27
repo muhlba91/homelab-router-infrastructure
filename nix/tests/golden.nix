@@ -1,9 +1,10 @@
 # Golden dumps of the fixtures that the existing sites resemble: tests/dump.nix without `drv`,
-# store-path hashes and versions stripped, as compact JSON; `golden-*` checks diff them against
-# tests/golden/<fixture>.json (./router golden rewrites them).
+# store-path hashes, versions and AdGuard's package-set schema_version stripped, as compact JSON;
+# `golden-*` checks diff them against tests/golden/<fixture>.json (./router golden rewrites them).
 { lib, fixtures }:
 let
   dump = import ./dump.nix;
+  stable = d: removeAttrs d [ "drv" ] // { adguard = removeAttrs d.adguard [ "schema_version" ]; };
   # "/nix/store/<hash>-name-1.2" (or "-name-10.6p2") -> "/nix/store/name": neither a rebuilt nor an updated package changes the dump.
   unversioned =
     name:
@@ -25,8 +26,6 @@ lib.genAttrs
   (
     name:
     stripStorePaths (
-      builtins.unsafeDiscardStringContext (
-        builtins.toJSON (removeAttrs (dump fixtures.${name}.config) [ "drv" ])
-      )
+      builtins.unsafeDiscardStringContext (builtins.toJSON (stable (dump fixtures.${name}.config)))
     )
   )
