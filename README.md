@@ -144,6 +144,8 @@ The hub reflects the routes between the sites. `bgp.evpn.reflector: true` makes 
 - A new site can have the flag from the start: it is left out with a warning until it is enrolled. Then run `pulumi up` again and deploy the other routers (CI deploys the automated ones).
 - Two peers with the same name, or a NetBird that does not answer, stop the run; the routers keep their configuration. After a reinstall, remove the router's old peer and run again.
 
+The routers run NetBird's post-quantum (ML-KEM) key exchange in strict mode: a peer of theirs without it gets no traffic.
+
 ### Own Upstreams
 
 `bgp.upstreams` gives a site its own exit and entrance for the public prefixes (`additionalRoutableNetworks`); an entry has the format of the neighbor files of the core infrastructure stack.

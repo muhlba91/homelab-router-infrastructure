@@ -35,9 +35,10 @@ in
       };
       # Read by `netbird up` at the first login (the URL is then kept in the state).
       environment.NB_MANAGEMENT_URL = nb.managementUrl;
-      # Post-quantum (ML-KEM) pre-shared keys with the peers which run it too, classic WireGuard
-      # with the others (permissive). Read by the daemon at every start.
+      # Post-quantum (ML-KEM) pre-shared keys, strict: no traffic to a peer without one, so every
+      # peer of the routers (each other, the hub) must run it. Read by the daemon at every start.
       environment.NB_ENABLE_PQ_MLKEM = "true";
+      environment.NB_PQ_MLKEM_STRICT = "true";
       # Merged into config.json before every start (survives re-logins and upgrades).
       config = {
         MTU = nb.mtu;
