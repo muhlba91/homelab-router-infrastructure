@@ -156,7 +156,7 @@ It needs `bgp.evpn.egress.enabled` and `bgp.upstreamNetworks`, which must contai
 - Order of the exits: the own upstreams (by `localPref`), the hub, another site's upstream. A dead upstream is replaced within 60 s.
 - Incoming: `upstreamNetworks` is announced, so traffic for other sites enters here too and is passed on. The site it belongs to filters it.
 - Senders from the trusted networks are dropped on an upstream: they are forged.
-- A changed or removed tunnel needs a reboot by hand: networkd keeps existing tunnels, and `autoReboot` does not notice it. A removed one is blocked until then.
+- A changed tunnel can keep its old settings, and a removed one stays (blocked by the firewall): `autoReboot` does not notice either. Neither needs a reboot, see [Changing or Removing an Upstream Tunnel](docs/troubleshooting.md#changing-or-removing-an-upstream-tunnel).
 - With several upstreams, the default route this site offers to the other sites can still use a dead one until FRR has [this fix](https://github.com/FRRouting/frr/pull/23606).
 
 ### SSH Keys

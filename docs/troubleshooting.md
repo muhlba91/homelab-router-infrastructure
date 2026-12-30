@@ -83,7 +83,42 @@ Kea DHCPv6 can start without its socket on 547 and then runs without answering a
 
 - A reflector: check that its router is deployed and connected in NetBird.
 - A LAN neighbor (e.g. a cluster): check that it is running and reachable on the LAN.
-- An upstream: ping its neighbor address. No answer means the tunnel is down: check `remoteIp` and `key` (a changed tunnel needs a reboot).
+- An upstream: ping its neighbor address. No answer means the tunnel is down: check `remoteIp` and `key`. After a change, see [Changing or Removing an Upstream Tunnel](#changing-or-removing-an-upstream-tunnel).
+
+## Changing or Removing an Upstream Tunnel
+
+Deploy the change first. No reboot is needed. `<iface>` is the upstream's `interfaceName` and `<site>` the site's name.
+
+```bash
+# from nix/: open a shell on the router
+./router ssh <site>
+# on the router: show the running tunnel (remote, key, MTU) and its addresses
+ip -d link show <iface>
+ip addr show <iface>
+```
+
+If a **changed** tunnel still shows old values, create it again on the router:
+
+```bash
+# the WAN device of the site, taken from its default route
+wan=$(ip -4 route show default | sed -n '1s/.* dev \([^ ]*\).*/\1/p')
+# delete the tunnel, then let networkd create it again from the deployed configuration
+sudo ip link del <iface> && sudo networkctl reload && sudo networkctl reconfigure "$wan"
+```
+
+**Attention**: reconfiguring the WAN device can interrupt the connection for a moment. Run the last line as one command, so that it completes if the SSH session drops.
+
+A **removed** tunnel stays on the router, blocked by the firewall. Delete it:
+
+```bash
+sudo ip link del <iface>
+```
+
+Then check the site's sessions from `nix/`:
+
+```bash
+./router health <site>
+```
 
 ## Two clients get the same DHCPv6 DUID
 
