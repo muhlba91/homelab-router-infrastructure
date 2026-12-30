@@ -336,6 +336,8 @@ github.com/pulumi/pulumi/sdk/v3 v3.282.0 h1:5hKWnAM88YiKPK6Cbdsy+SHh1T/dtDhu3tg9
 github.com/pulumi/pulumi/sdk/v3 v3.282.0/go.mod h1:EFOJOk+eq/kCOcsYg8JGMVx4etQCJ1S3UyatCYrLOp8=
 github.com/pulumi/pulumi/sdk/v3 v3.283.0 h1:dMhvJz+ClwXqf//NOfGxpV8TJwdm1DDPQD6CiQkhxuQ=
 github.com/pulumi/pulumi/sdk/v3 v3.283.0/go.mod h1:PJREvd4kdD+cf84WZGc/4z31NyEOqnAFrIxb4iOxaKI=
+github.com/pulumi/pulumi/sdk/v3 v3.284.0 h1:pzoSdY1O8MOhGaHzZ4vule31ixnU7r0AYokM3uMu3Oc=
+github.com/pulumi/pulumi/sdk/v3 v3.284.0/go.mod h1:YmO8AEhWMwgDwqmPjMCK/GZrGhF80wcXcyjXCxJ4Jqw=
 github.com/pulumiverse/pulumi-scaleway/sdk v1.62.0 h1:RQqlAPmq8A2gvAgWcEZGdgOybXPWT/jz5SYJaa1IPe8=
 github.com/pulumiverse/pulumi-scaleway/sdk v1.62.0/go.mod h1:4e/zgNK/Agrz4p51JrouKOJUcy5hx2NxawhylW8+ld4=
 github.com/pulumiverse/pulumi-scaleway/sdk v1.62.1 h1:wfaOtBao7ywfZPm9j9B0Z/51BRsYR/AnS4WCN0cnKq4=
