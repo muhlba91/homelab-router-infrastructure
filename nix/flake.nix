@@ -5,6 +5,10 @@
     # Stable release; Renovate proposes the next one.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
+    # Single packages that must be newer than the release (see the modules using
+    # `pkgsUnstable`). Updated with flake.lock.
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+
     deploy-rs = {
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,6 +32,7 @@
     {
       self,
       nixpkgs,
+      nixpkgs-unstable,
       deploy-rs,
       disko,
       sites,
@@ -70,6 +75,9 @@
         in
         lib.nixosSystem {
           system = "x86_64-linux";
+          specialArgs = {
+            pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
+          };
           modules = [
             disko.nixosModules.disko
             ./modules

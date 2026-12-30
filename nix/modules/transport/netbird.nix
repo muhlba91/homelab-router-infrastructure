@@ -7,6 +7,7 @@
 {
   config,
   lib,
+  pkgsUnstable,
   ...
 }:
 let
@@ -19,6 +20,9 @@ in
     # only calls `netbird up` when the daemon says NeedsLogin (e.g. after a NetBird server
     # reinstall), so routine pushes leave a connected client alone.
     router.secrets."netbird-setup-key".reload = "systemctl restart netbird-backbone-login.service";
+
+    # From nixos-unstable: the release stays behind upstream, and the NetBird server is newer.
+    services.netbird.package = pkgsUnstable.netbird;
 
     services.netbird.clients.backbone = {
       interface = nb.iface;
