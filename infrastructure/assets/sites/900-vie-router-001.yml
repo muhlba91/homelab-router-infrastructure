@@ -73,9 +73,12 @@ dhcp:
     - hostname: omada-living-room
       mac: "8c:90:2d:cc:6d:dc"
       v4: 10.0.21.11
-    - hostname: omada-office
+    - hostname: omada-tea-room
       mac: "5c:62:8b:ce:b3:d4"
       v4: 10.0.21.12
+    - hostname: omada-office
+      mac: "98:ba:5f:e0:90:79"
+      v4: 10.0.21.13
     - hostname: tedee-bridge
       mac: "94:c9:60:32:99:a6"
       v4: 10.0.100.1
