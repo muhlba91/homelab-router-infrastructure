@@ -7,7 +7,7 @@ require (
 	github.com/muhlba91/pulumi-shared-library v0.0.0-20261231161300-df7f18fc690b
 	github.com/pulumi/pulumi-tls/sdk/v5 v5.6.4
 	github.com/pulumi/pulumi/sdk/v3 v3.284.0
-	github.com/rs/zerolog v1.35.1
+	github.com/rs/zerolog v1.36.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.62.0
 	gopkg.in/yaml.v3 v3.0.1
